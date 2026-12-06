@@ -15,6 +15,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import com.lastbite.backend.dto.product.ProductResponse;
+import com.lastbite.backend.service.ProductService;
+import java.util.List;
+
 import java.util.List;
 
 @RestController
@@ -23,6 +27,7 @@ import java.util.List;
 public class StoreController {
 
     private final StoreService storeService;
+    private final ProductService productService;
 
 
     // 1. 매장 등록
@@ -104,5 +109,22 @@ public class StoreController {
         );
 
         return ResponseEntity.noContent().build();
+    }
+
+    // ==============================
+    // 매장별 판매 가능 상품 조회
+    // ==============================
+
+    @GetMapping("/{storeId}/products")
+    public ResponseEntity<List<ProductResponse>> getStoreProducts(
+
+            @PathVariable("storeId")
+            Long storeId
+
+    ) {
+
+        return ResponseEntity.ok(
+                productService.getStoreProducts(storeId)
+        );
     }
 }

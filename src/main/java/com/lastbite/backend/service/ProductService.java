@@ -1,0 +1,488 @@
+package com.lastbite.backend.service;
+
+import com.lastbite.backend.dto.product.ProductCreateRequest;
+import com.lastbite.backend.dto.product.ProductUpdateRequest;
+import com.lastbite.backend.dto.product.ProductResponse;
+
+import com.lastbite.backend.entity.Category;
+import com.lastbite.backend.entity.Member;
+import com.lastbite.backend.entity.Product;
+import com.lastbite.backend.entity.Store;
+
+import com.lastbite.backend.entity.enums.MemberRole;
+import com.lastbite.backend.entity.enums.MemberStatus;
+import com.lastbite.backend.entity.enums.ProductStatus;
+import com.lastbite.backend.entity.enums.ReservationStatus;
+
+import com.lastbite.backend.exception.BusinessException;
+import com.lastbite.backend.exception.ErrorCode;
+
+import com.lastbite.backend.repository.CategoryRepository;
+import com.lastbite.backend.repository.MemberRepository;
+import com.lastbite.backend.repository.ProductRepository;
+import com.lastbite.backend.repository.ProductImageRepository;
+import com.lastbite.backend.repository.ReservationRepository;
+import com.lastbite.backend.repository.StoreRepository;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ProductService {
+
+    private final ProductRepository productRepository;
+    private final StoreRepository storeRepository;
+    private final CategoryRepository categoryRepository;
+    private final MemberRepository memberRepository;
+    private final ReservationRepository reservationRepository;
+    private final ProductImageRepository productImageRepository;
+    private final S3Service s3Service;
+
+
+    // ==============================
+    // 상품 등록
+    // ==============================
+
+    @Transactional
+    public ProductResponse createProduct(
+            Long memberId,
+            ProductCreateRequest request
+    ) {
+
+        validateSeller(memberId);
+
+        Store store = storeRepository
+                .findById(request.storeId())
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.STORE_NOT_FOUND
+                ));
+
+        validateStoreOwnership(store, memberId);
+
+        if (!store.isActive()) {
+            throw new BusinessException(
+                    ErrorCode.STORE_INACTIVE
+            );
+        }
+
+        Category category =
+                findActiveCategory(request.categoryId());
+
+        LocalDateTime deadline =
+                toUtc(request.deadline());
+
+        LocalDateTime pickupStartAt =
+                toUtc(request.pickupStartAt());
+
+        LocalDateTime pickupEndAt =
+                toUtc(request.pickupEndAt());
+
+        if (request.stock() <= 0) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_PRODUCT_STOCK
+            );
+        }
+
+        Product.validateProductValues(
+                request.originalPrice(),
+                request.discountPrice(),
+                request.stock(),
+                deadline,
+                pickupStartAt,
+                pickupEndAt
+        );
+
+        Product product = Product.builder()
+                .store(store)
+                .category(category)
+                .name(request.name().trim())
+                .description(
+                        trimToNull(request.description())
+                )
+                .originalPrice(request.originalPrice())
+                .discountPrice(request.discountPrice())
+                .stock(request.stock())
+                .deadline(deadline)
+                .pickupStartAt(pickupStartAt)
+                .pickupEndAt(pickupEndAt)
+                .status(ProductStatus.ON_SALE)
+                .build();
+
+        Product savedProduct =
+                productRepository.saveAndFlush(product);
+
+        return toResponse(savedProduct);
+    }
+
+
+    // ==============================
+    // 소비자 상품 상세 조회
+    // ==============================
+
+    public ProductResponse getProduct(Long productId) {
+
+        Product product = findProduct(productId);
+
+        if (!product.isAvailable()) {
+            throw new BusinessException(
+                    ErrorCode.PRODUCT_NOT_FOUND
+            );
+        }
+
+        return toResponse(product);
+    }
+
+
+    // ==============================
+    // 판매자 본인 상품 목록 조회
+    // ==============================
+
+    public List<ProductResponse> getMyProducts(
+            Long memberId
+    ) {
+
+        validateSeller(memberId);
+
+        return productRepository
+                .findByStore_Member_IdOrderByCreatedAtDesc(
+                        memberId
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+
+    // ==============================
+    // 판매자 본인 상품 상세 조회
+    // ==============================
+
+    public ProductResponse getMyProduct(
+            Long memberId,
+            Long productId
+    ) {
+
+        validateSeller(memberId);
+
+        Product product = findProduct(productId);
+
+        validateProductOwnership(product, memberId);
+
+        return toResponse(product);
+    }
+
+
+    // ==============================
+    // 매장별 판매 가능 상품 조회
+    // ==============================
+
+    public List<ProductResponse> getStoreProducts(
+            Long storeId
+    ) {
+
+        Store store = storeRepository
+                .findById(storeId)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.STORE_NOT_FOUND
+                ));
+
+        if (!store.isActive()) {
+            throw new BusinessException(
+                    ErrorCode.STORE_NOT_FOUND
+            );
+        }
+
+        LocalDateTime now =
+                LocalDateTime.now(ZoneOffset.UTC);
+
+        return productRepository
+                .findByStore_IdAndStatusAndStockGreaterThanAndDeadlineAfterOrderByCreatedAtDesc(
+                        storeId,
+                        ProductStatus.ON_SALE,
+                        0,
+                        now
+                )
+                .stream()
+                .filter(Product::isAvailable)
+                .map(this::toResponse)
+                .toList();
+    }
+
+
+    // ==============================
+    // 상품 수정
+    // ==============================
+
+    @Transactional(
+            isolation = Isolation.READ_COMMITTED
+    )
+    public ProductResponse updateProduct(
+            Long memberId,
+            Long productId,
+            ProductUpdateRequest request
+    ) {
+
+        validateSeller(memberId);
+
+        Product product =
+                findProductForUpdate(productId);
+
+        validateProductOwnership(product, memberId);
+
+        if (!product.getStore().isActive()) {
+            throw new BusinessException(
+                    ErrorCode.STORE_INACTIVE
+            );
+        }
+
+        validateNoActiveReservations(productId);
+
+        Category category =
+                findActiveCategory(request.categoryId());
+
+        product.update(
+                category,
+                request.name().trim(),
+                trimToNull(request.description()),
+                request.originalPrice(),
+                request.discountPrice(),
+                request.stock(),
+                toUtc(request.deadline()),
+                toUtc(request.pickupStartAt()),
+                toUtc(request.pickupEndAt())
+        );
+
+        productRepository.flush();
+
+        return toResponse(product);
+    }
+
+
+    // ==============================
+    // 상품 판매 중단
+    // ==============================
+
+    @Transactional(
+            isolation = Isolation.READ_COMMITTED
+    )
+    public void hideProduct(
+            Long memberId,
+            Long productId
+    ) {
+
+        validateSeller(memberId);
+
+        Product product =
+                findProductForUpdate(productId);
+
+        validateProductOwnership(product, memberId);
+
+        validateNoActiveReservations(productId);
+
+        product.hide();
+    }
+
+
+    // ==============================
+    // 상품 조회 공통 메서드
+    // ==============================
+
+    private Product findProduct(Long productId) {
+
+        return productRepository
+                .findById(productId)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.PRODUCT_NOT_FOUND
+                ));
+    }
+
+    private Product findProductForUpdate(
+            Long productId
+    ) {
+
+        return productRepository
+                .findByIdForUpdate(productId)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.PRODUCT_NOT_FOUND
+                ));
+    }
+
+
+    // ==============================
+    // 판매자 권한 검증
+    // ==============================
+
+    private void validateSeller(Long memberId) {
+
+        Member member = memberRepository
+                .findById(memberId)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.MEMBER_NOT_FOUND
+                ));
+
+        if (member.getStatus() != MemberStatus.ACTIVE) {
+
+            throw new BusinessException(
+                    ErrorCode.INACTIVE_MEMBER
+            );
+        }
+
+        if (member.getRole() != MemberRole.SELLER) {
+
+            throw new BusinessException(
+                    ErrorCode.SELLER_REQUIRED
+            );
+        }
+    }
+
+
+    // ==============================
+    // 매장 소유권 검증
+    // ==============================
+
+    private void validateStoreOwnership(
+            Store store,
+            Long memberId
+    ) {
+
+        if (!store.isOwnedBy(memberId)) {
+
+            throw new BusinessException(
+                    ErrorCode.STORE_ACCESS_DENIED
+            );
+        }
+    }
+
+
+    // ==============================
+    // 상품 소유권 검증
+    // ==============================
+
+    private void validateProductOwnership(
+            Product product,
+            Long memberId
+    ) {
+
+        if (!product.isOwnedBy(memberId)) {
+
+            throw new BusinessException(
+                    ErrorCode.PRODUCT_ACCESS_DENIED
+            );
+        }
+    }
+
+
+    // ==============================
+    // 카테고리 검증
+    // ==============================
+
+    private Category findActiveCategory(
+            Long categoryId
+    ) {
+
+        Category category = categoryRepository
+                .findById(categoryId)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.CATEGORY_NOT_FOUND
+                ));
+
+        if (!category.isActive()) {
+
+            throw new BusinessException(
+                    ErrorCode.CATEGORY_INACTIVE
+            );
+        }
+
+        return category;
+    }
+
+
+    // ==============================
+    // 진행 중인 예약 검증
+    // ==============================
+
+    private void validateNoActiveReservations(
+            Long productId
+    ) {
+
+        boolean hasActiveReservations =
+                reservationRepository
+                        .existsByProduct_IdAndStatus(
+                                productId,
+                                ReservationStatus.CONFIRMED
+                        );
+
+        if (hasActiveReservations) {
+
+            throw new BusinessException(
+                    ErrorCode.PRODUCT_HAS_ACTIVE_RESERVATIONS
+            );
+        }
+    }
+
+
+    // ==============================
+    // 상품 응답 DTO 변환
+    // ==============================
+
+    private ProductResponse toResponse(
+            Product product
+    ) {
+
+        List<String> imageUrls =
+                productImageRepository
+                        .findByProduct_IdOrderBySortOrderAsc(
+                                product.getId()
+                        )
+                        .stream()
+                        .map(image ->
+                                s3Service.generatePresignedUrl(
+                                        image.getObjectKey()
+                                )
+                        )
+                        .toList();
+
+        return ProductResponse.from(
+                product,
+                imageUrls
+        );
+    }
+
+
+    // ==============================
+    // UTC 시간 변환
+    // ==============================
+
+    private LocalDateTime toUtc(
+            OffsetDateTime dateTime
+    ) {
+
+        return dateTime
+                .withOffsetSameInstant(ZoneOffset.UTC)
+                .toLocalDateTime();
+    }
+
+
+    // ==============================
+    // 문자열 정리
+    // ==============================
+
+    private String trimToNull(String value) {
+
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        return value.trim();
+    }
+}

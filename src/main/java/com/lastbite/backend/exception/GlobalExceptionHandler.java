@@ -6,6 +6,10 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.http.HttpStatus;
 
 @Slf4j
 @RestControllerAdvice
@@ -63,4 +67,66 @@ public class GlobalExceptionHandler {
                         )
                 );
     }
+
+    // ==============================
+// 이미지 최대 용량 초과
+// ==============================
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded(
+            MaxUploadSizeExceededException e
+    ) {
+
+        ErrorCode errorCode =
+                ErrorCode.PRODUCT_IMAGE_SIZE_EXCEEDED;
+
+        return ResponseEntity
+                .status(errorCode.getStatus())
+                .body(ErrorResponse.of(errorCode));
+    }
+
+
+// ==============================
+// 이미지 파일 누락
+// ==============================
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> handleMissingRequestPart(
+            MissingServletRequestPartException e
+    ) {
+
+        ErrorCode errorCode =
+                ErrorCode.INVALID_INPUT;
+
+        return ResponseEntity
+                .status(errorCode.getStatus())
+                .body(
+                        ErrorResponse.of(
+                                errorCode,
+                                "필수 요청 항목이 누락되었습니다."
+                        )
+                );
+    }
+
+
+    // ==============================
+    // 지원하지 않는 요청 형식
+    // ==============================
+
+        @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+        public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(
+                HttpMediaTypeNotSupportedException e
+        ) {
+
+            return ResponseEntity
+                    .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                    .body(
+                            new ErrorResponse(
+                                    415,
+                                    "UNSUPPORTED_MEDIA_TYPE",
+                                    "지원하지 않는 요청 형식입니다.",
+                                    java.time.Instant.now()
+                            )
+                    );
+        }
 }
