@@ -64,3 +64,12 @@ juso:
     url: https://business.juso.go.kr/addrlink/addrCoordApi.do
     key: ${JUSO_COORD_KEY:}
     source-crs: ${JUSO_SOURCE_CRS:}
+
+scheduler:
+  product-expiration:
+    enabled: true
+    fixed-delay: 60000
+
+  reservation-expiration:
+    enabled: true
+    fixed-delay: 60000

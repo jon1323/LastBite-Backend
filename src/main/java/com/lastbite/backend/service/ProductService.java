@@ -43,6 +43,16 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -55,7 +65,122 @@ public class ProductService {
     private final ReservationRepository reservationRepository;
     private final ProductImageRepository productImageRepository;
     private final S3Service s3Service;
+    private final PlatformTransactionManager transactionManager;
 
+    @Value("${scheduler.product-expiration.enabled:true}")
+    private boolean productExpirationEnabled;
+
+
+    // ==============================
+    // 상품 판매 마감 자동 처리
+    // ==============================
+
+    @Scheduled(
+            fixedDelayString =
+                    "${scheduler.product-expiration.fixed-delay:60000}",
+            initialDelay = 10000
+    )
+    @Transactional(
+            propagation =
+                    org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED
+    )
+    public void expireProductsAutomatically() {
+
+        if (!productExpirationEnabled) {
+
+            return;
+        }
+
+        LocalDateTime now =
+                LocalDateTime.now(ZoneOffset.UTC);
+
+        List<Long> productIds =
+                productRepository.findExpiredProductIds(
+
+                        List.of(
+                                ProductStatus.ON_SALE,
+                                ProductStatus.SOLD_OUT
+                        ),
+
+                        now
+                );
+
+        if (productIds.isEmpty()) {
+
+            return;
+        }
+
+        TransactionTemplate transactionTemplate =
+                new TransactionTemplate(transactionManager);
+
+        transactionTemplate.setIsolationLevel(
+                TransactionDefinition.ISOLATION_READ_COMMITTED
+        );
+
+        transactionTemplate.setPropagationBehavior(
+                TransactionDefinition.PROPAGATION_REQUIRES_NEW
+        );
+
+        int expiredCount = 0;
+
+        for (Long productId : productIds) {
+
+            try {
+
+                Boolean expired =
+                        transactionTemplate.execute(status -> {
+
+                            Product product =
+                                    productRepository
+                                            .findByIdForUpdate(productId)
+                                            .orElse(null);
+
+                            if (product == null) {
+
+                                return false;
+                            }
+
+                            if (!product.isOnSale()
+                                    && !product.isSoldOut()) {
+
+                                return false;
+                            }
+
+                            if (!product.isExpired()) {
+
+                                return false;
+                            }
+
+                            product.expire();
+
+                            productRepository.flush();
+
+                            return true;
+                        });
+
+                if (Boolean.TRUE.equals(expired)) {
+
+                    expiredCount++;
+                }
+
+            } catch (Exception e) {
+
+                log.error(
+                        "상품 자동 마감 처리 실패. productId={}",
+                        productId,
+                        e
+                );
+            }
+        }
+
+        if (expiredCount > 0) {
+
+            log.info(
+                    "상품 자동 마감 처리 완료. count={}",
+                    expiredCount
+            );
+        }
+    }
 
     // ==============================
     // 상품 등록

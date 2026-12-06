@@ -96,6 +96,26 @@ public interface ProductRepository
 
 
     // ==============================
+    // 판매 마감 대상 상품 ID 조회
+    // ==============================
+
+    @Query("""
+        SELECT p.id
+        FROM Product p
+        WHERE p.status IN :statuses
+          AND p.deadline <= :now
+        ORDER BY p.id ASC
+        """)
+    List<Long> findExpiredProductIds(
+
+            @Param("statuses")
+            Collection<ProductStatus> statuses,
+
+            @Param("now")
+            LocalDateTime now
+    );
+
+    // ==============================
     // 위치 제한 없는 상품 검색
     // ==============================
 
