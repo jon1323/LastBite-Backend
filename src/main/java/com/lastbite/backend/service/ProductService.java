@@ -3,26 +3,31 @@ package com.lastbite.backend.service;
 import com.lastbite.backend.dto.product.ProductCreateRequest;
 import com.lastbite.backend.dto.product.ProductUpdateRequest;
 import com.lastbite.backend.dto.product.ProductResponse;
+import com.lastbite.backend.dto.product.ProductSearchRequest;
 
-import com.lastbite.backend.entity.Category;
 import com.lastbite.backend.entity.Member;
-import com.lastbite.backend.entity.Product;
 import com.lastbite.backend.entity.Store;
+import com.lastbite.backend.entity.Category;
+import com.lastbite.backend.entity.Product;
 
 import com.lastbite.backend.entity.enums.MemberRole;
 import com.lastbite.backend.entity.enums.MemberStatus;
 import com.lastbite.backend.entity.enums.ProductStatus;
+import com.lastbite.backend.entity.enums.StoreStatus;
 import com.lastbite.backend.entity.enums.ReservationStatus;
+import com.lastbite.backend.entity.enums.ProductSortType;
 
 import com.lastbite.backend.exception.BusinessException;
 import com.lastbite.backend.exception.ErrorCode;
 
+import com.lastbite.backend.repository.ProductRepository;
+import com.lastbite.backend.repository.StoreRepository;
 import com.lastbite.backend.repository.CategoryRepository;
 import com.lastbite.backend.repository.MemberRepository;
-import com.lastbite.backend.repository.ProductRepository;
-import com.lastbite.backend.repository.ProductImageRepository;
 import com.lastbite.backend.repository.ReservationRepository;
-import com.lastbite.backend.repository.StoreRepository;
+import com.lastbite.backend.repository.ProductImageRepository;
+
+import com.lastbite.backend.util.DistanceCalculator;
 
 import lombok.RequiredArgsConstructor;
 
@@ -33,6 +38,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -63,20 +71,25 @@ public class ProductService {
 
         Store store = storeRepository
                 .findById(request.storeId())
-                .orElseThrow(() -> new BusinessException(
-                        ErrorCode.STORE_NOT_FOUND
-                ));
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.STORE_NOT_FOUND
+                        )
+                );
 
         validateStoreOwnership(store, memberId);
 
         if (!store.isActive()) {
+
             throw new BusinessException(
                     ErrorCode.STORE_INACTIVE
             );
         }
 
         Category category =
-                findActiveCategory(request.categoryId());
+                findActiveCategory(
+                        request.categoryId()
+                );
 
         LocalDateTime deadline =
                 toUtc(request.deadline());
@@ -88,6 +101,7 @@ public class ProductService {
                 toUtc(request.pickupEndAt());
 
         if (request.stock() <= 0) {
+
             throw new BusinessException(
                     ErrorCode.INVALID_PRODUCT_STOCK
             );
@@ -103,19 +117,35 @@ public class ProductService {
         );
 
         Product product = Product.builder()
+
                 .store(store)
+
                 .category(category)
+
                 .name(request.name().trim())
+
                 .description(
                         trimToNull(request.description())
                 )
-                .originalPrice(request.originalPrice())
-                .discountPrice(request.discountPrice())
+
+                .originalPrice(
+                        request.originalPrice()
+                )
+
+                .discountPrice(
+                        request.discountPrice()
+                )
+
                 .stock(request.stock())
+
                 .deadline(deadline)
+
                 .pickupStartAt(pickupStartAt)
+
                 .pickupEndAt(pickupEndAt)
+
                 .status(ProductStatus.ON_SALE)
+
                 .build();
 
         Product savedProduct =
@@ -129,11 +159,14 @@ public class ProductService {
     // 소비자 상품 상세 조회
     // ==============================
 
-    public ProductResponse getProduct(Long productId) {
+    public ProductResponse getProduct(
+            Long productId
+    ) {
 
         Product product = findProduct(productId);
 
         if (!product.isAvailable()) {
+
             throw new BusinessException(
                     ErrorCode.PRODUCT_NOT_FOUND
             );
@@ -144,7 +177,136 @@ public class ProductService {
 
 
     // ==============================
-    // 판매자 본인 상품 목록 조회
+    // 소비자 상품 목록 조회 및 검색
+    // ==============================
+
+    public List<ProductResponse> searchProducts(
+            ProductSearchRequest request
+    ) {
+
+        LocalDateTime now =
+                LocalDateTime.now(ZoneOffset.UTC);
+
+        List<Product> products;
+
+        // 위치 기반 검색
+        if (request.hasLocation()) {
+
+            DistanceCalculator.BoundingBox bounds =
+                    DistanceCalculator.calculateBoundingBox(
+                            request.latitude(),
+                            request.longitude(),
+                            request.radiusKm()
+                    );
+
+            products =
+                    productRepository
+                            .searchNearbyAvailableProducts(
+
+                                    ProductStatus.ON_SALE,
+
+                                    StoreStatus.ACTIVE,
+
+                                    now,
+
+                                    request.category(),
+
+                                    request.keyword(),
+
+                                    bounds.minLatitude(),
+
+                                    bounds.maxLatitude(),
+
+                                    bounds.minLongitude(),
+
+                                    bounds.maxLongitude(),
+
+                                    bounds.crossesDateLine()
+                            );
+
+        } else {
+
+            // 위치 정보가 없는 경우
+            products =
+                    productRepository
+                            .searchAvailableProducts(
+
+                                    ProductStatus.ON_SALE,
+
+                                    StoreStatus.ACTIVE,
+
+                                    now,
+
+                                    request.category(),
+
+                                    request.keyword()
+                            );
+        }
+
+        List<ProductSearchResult> results =
+                new ArrayList<>();
+
+        for (Product product : products) {
+
+            // 판매 가능 상태 재확인
+            if (!product.isAvailable()) {
+                continue;
+            }
+
+            Double distanceKm = null;
+
+            // 실제 거리 계산
+            if (request.hasLocation()) {
+
+                distanceKm =
+                        DistanceCalculator.calculateDistanceKm(
+
+                                request.latitude(),
+
+                                request.longitude(),
+
+                                product.getStore()
+                                        .getLatitude()
+                                        .doubleValue(),
+
+                                product.getStore()
+                                        .getLongitude()
+                                        .doubleValue()
+                        );
+
+                // 검색 반경 밖의 상품 제외
+                if (distanceKm > request.radiusKm()) {
+                    continue;
+                }
+            }
+
+            results.add(
+                    new ProductSearchResult(
+                            product,
+                            distanceKm
+                    )
+            );
+        }
+
+        // 검색 결과 정렬
+        results.sort(
+                getSearchComparator(request.sort())
+        );
+
+        // 상품 응답 및 이미지 URL 생성
+        return results.stream()
+                .map(result ->
+                        toSearchResponse(
+                                result.product(),
+                                result.distanceKm()
+                        )
+                )
+                .toList();
+    }
+
+
+    // ==============================
+    // 판매자 전체 상품 조회
     // ==============================
 
     public List<ProductResponse> getMyProducts(
@@ -164,7 +326,7 @@ public class ProductService {
 
 
     // ==============================
-    // 판매자 본인 상품 상세 조회
+    // 판매자 상품 상세 조회
     // ==============================
 
     public ProductResponse getMyProduct(
@@ -176,14 +338,17 @@ public class ProductService {
 
         Product product = findProduct(productId);
 
-        validateProductOwnership(product, memberId);
+        validateProductOwnership(
+                product,
+                memberId
+        );
 
         return toResponse(product);
     }
 
 
     // ==============================
-    // 매장별 판매 가능 상품 조회
+    // 특정 매장의 판매 가능 상품 조회
     // ==============================
 
     public List<ProductResponse> getStoreProducts(
@@ -192,11 +357,14 @@ public class ProductService {
 
         Store store = storeRepository
                 .findById(storeId)
-                .orElseThrow(() -> new BusinessException(
-                        ErrorCode.STORE_NOT_FOUND
-                ));
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.STORE_NOT_FOUND
+                        )
+                );
 
         if (!store.isActive()) {
+
             throw new BusinessException(
                     ErrorCode.STORE_NOT_FOUND
             );
@@ -207,9 +375,13 @@ public class ProductService {
 
         return productRepository
                 .findByStore_IdAndStatusAndStockGreaterThanAndDeadlineAfterOrderByCreatedAtDesc(
+
                         storeId,
+
                         ProductStatus.ON_SALE,
+
                         0,
+
                         now
                 )
                 .stream()
@@ -237,9 +409,13 @@ public class ProductService {
         Product product =
                 findProductForUpdate(productId);
 
-        validateProductOwnership(product, memberId);
+        validateProductOwnership(
+                product,
+                memberId
+        );
 
         if (!product.getStore().isActive()) {
+
             throw new BusinessException(
                     ErrorCode.STORE_INACTIVE
             );
@@ -248,18 +424,38 @@ public class ProductService {
         validateNoActiveReservations(productId);
 
         Category category =
-                findActiveCategory(request.categoryId());
+                findActiveCategory(
+                        request.categoryId()
+                );
+
+        LocalDateTime deadline =
+                toUtc(request.deadline());
+
+        LocalDateTime pickupStartAt =
+                toUtc(request.pickupStartAt());
+
+        LocalDateTime pickupEndAt =
+                toUtc(request.pickupEndAt());
 
         product.update(
+
                 category,
+
                 request.name().trim(),
+
                 trimToNull(request.description()),
+
                 request.originalPrice(),
+
                 request.discountPrice(),
+
                 request.stock(),
-                toUtc(request.deadline()),
-                toUtc(request.pickupStartAt()),
-                toUtc(request.pickupEndAt())
+
+                deadline,
+
+                pickupStartAt,
+
+                pickupEndAt
         );
 
         productRepository.flush();
@@ -285,7 +481,10 @@ public class ProductService {
         Product product =
                 findProductForUpdate(productId);
 
-        validateProductOwnership(product, memberId);
+        validateProductOwnership(
+                product,
+                memberId
+        );
 
         validateNoActiveReservations(productId);
 
@@ -294,17 +493,78 @@ public class ProductService {
 
 
     // ==============================
-    // 상품 조회 공통 메서드
+    // 상품 검색 결과 정렬
     // ==============================
 
-    private Product findProduct(Long productId) {
+    private Comparator<ProductSearchResult>
+    getSearchComparator(ProductSortType sortType) {
+
+        Comparator<ProductSearchResult> comparator =
+                switch (sortType) {
+
+                    // 가까운 거리순
+                    case DISTANCE ->
+                            Comparator.comparing(
+                                    ProductSearchResult::distanceKm,
+                                    Comparator.nullsLast(
+                                            Comparator.naturalOrder()
+                                    )
+                            );
+
+                    // 마감 임박순
+                    case DEADLINE ->
+                            Comparator.comparing(
+                                    result ->
+                                            result.product()
+                                                    .getDeadline()
+                            );
+
+                    // 할인율 높은 순
+                    case DISCOUNT_RATE ->
+                            Comparator.comparingInt(
+                                    (ProductSearchResult result) ->
+                                            result.product()
+                                                    .getDiscountRate()
+                            ).reversed();
+
+                    // 최신 등록순
+                    case LATEST ->
+                            Comparator.comparing(
+                                    (ProductSearchResult result) ->
+                                            result.product()
+                                                    .getCreatedAt()
+                            ).reversed();
+                };
+
+        // 정렬 기준이 같으면 상품 ID 내림차순
+        return comparator.thenComparing(
+                result -> result.product().getId(),
+                Comparator.reverseOrder()
+        );
+    }
+
+
+    // ==============================
+    // 상품 조회
+    // ==============================
+
+    private Product findProduct(
+            Long productId
+    ) {
 
         return productRepository
                 .findById(productId)
-                .orElseThrow(() -> new BusinessException(
-                        ErrorCode.PRODUCT_NOT_FOUND
-                ));
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.PRODUCT_NOT_FOUND
+                        )
+                );
     }
+
+
+    // ==============================
+    // 상품 조회 및 비관적 잠금
+    // ==============================
 
     private Product findProductForUpdate(
             Long productId
@@ -312,9 +572,11 @@ public class ProductService {
 
         return productRepository
                 .findByIdForUpdate(productId)
-                .orElseThrow(() -> new BusinessException(
-                        ErrorCode.PRODUCT_NOT_FOUND
-                ));
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.PRODUCT_NOT_FOUND
+                        )
+                );
     }
 
 
@@ -322,22 +584,28 @@ public class ProductService {
     // 판매자 권한 검증
     // ==============================
 
-    private void validateSeller(Long memberId) {
+    private void validateSeller(
+            Long memberId
+    ) {
 
         Member member = memberRepository
                 .findById(memberId)
-                .orElseThrow(() -> new BusinessException(
-                        ErrorCode.MEMBER_NOT_FOUND
-                ));
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.MEMBER_NOT_FOUND
+                        )
+                );
 
-        if (member.getStatus() != MemberStatus.ACTIVE) {
+        if (member.getStatus()
+                != MemberStatus.ACTIVE) {
 
             throw new BusinessException(
                     ErrorCode.INACTIVE_MEMBER
             );
         }
 
-        if (member.getRole() != MemberRole.SELLER) {
+        if (member.getRole()
+                != MemberRole.SELLER) {
 
             throw new BusinessException(
                     ErrorCode.SELLER_REQUIRED
@@ -383,18 +651,21 @@ public class ProductService {
 
 
     // ==============================
-    // 카테고리 검증
+    // 활성화된 카테고리 조회
     // ==============================
 
     private Category findActiveCategory(
             Long categoryId
     ) {
 
-        Category category = categoryRepository
-                .findById(categoryId)
-                .orElseThrow(() -> new BusinessException(
-                        ErrorCode.CATEGORY_NOT_FOUND
-                ));
+        Category category =
+                categoryRepository
+                        .findById(categoryId)
+                        .orElseThrow(() ->
+                                new BusinessException(
+                                        ErrorCode.CATEGORY_NOT_FOUND
+                                )
+                        );
 
         if (!category.isActive()) {
 
@@ -432,11 +703,27 @@ public class ProductService {
 
 
     // ==============================
-    // 상품 응답 DTO 변환
+    // 일반 상품 응답 생성
     // ==============================
 
     private ProductResponse toResponse(
             Product product
+    ) {
+
+        return toSearchResponse(
+                product,
+                null
+        );
+    }
+
+
+    // ==============================
+    // 거리 정보를 포함한 상품 응답 생성
+    // ==============================
+
+    private ProductResponse toSearchResponse(
+            Product product,
+            Double distanceKm
     ) {
 
         List<String> imageUrls =
@@ -452,9 +739,15 @@ public class ProductService {
                         )
                         .toList();
 
+        Double roundedDistance = distanceKm == null
+                ? null
+                : Math.round(distanceKm * 1000.0)
+                / 1000.0;
+
         return ProductResponse.from(
                 product,
-                imageUrls
+                imageUrls,
+                roundedDistance
         );
     }
 
@@ -474,15 +767,31 @@ public class ProductService {
 
 
     // ==============================
-    // 문자열 정리
+    // 문자열 공백 처리
     // ==============================
 
-    private String trimToNull(String value) {
+    private String trimToNull(
+            String value
+    ) {
 
         if (value == null || value.isBlank()) {
             return null;
         }
 
         return value.trim();
+    }
+
+
+    // ==============================
+    // 내부 상품 검색 결과
+    // ==============================
+
+    private record ProductSearchResult(
+
+            Product product,
+
+            Double distanceKm
+
+    ) {
     }
 }

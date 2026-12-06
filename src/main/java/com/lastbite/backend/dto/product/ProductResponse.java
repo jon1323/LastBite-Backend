@@ -43,45 +43,95 @@ public record ProductResponse(
 
         List<String> imageUrls,
 
+        Double distanceKm,
+
         OffsetDateTime createdAt,
 
         OffsetDateTime updatedAt
 
 ) {
 
+    // ==============================
+    // 기존 상품 응답 생성
+    // ==============================
+
     public static ProductResponse from(
             Product product,
             List<String> imageUrls
     ) {
 
-        List<String> images = imageUrls == null
+        return from(
+                product,
+                imageUrls,
+                null
+        );
+    }
+
+
+    // ==============================
+    // 거리 정보를 포함한 상품 응답 생성
+    // ==============================
+
+    public static ProductResponse from(
+            Product product,
+            List<String> imageUrls,
+            Double distanceKm
+    ) {
+
+        List<String> urls = imageUrls == null
                 ? List.of()
                 : List.copyOf(imageUrls);
 
-        String thumbnail = images.isEmpty()
+        String thumbnail = urls.isEmpty()
                 ? null
-                : images.get(0);
+                : urls.get(0);
 
         return new ProductResponse(
+
                 product.getId(),
+
                 product.getStore().getId(),
+
                 product.getStore().getName(),
+
                 product.getCategory().getId(),
+
                 product.getCategory().getName(),
+
                 product.getName(),
+
                 product.getDescription(),
+
                 product.getOriginalPrice(),
+
                 product.getDiscountPrice(),
+
                 product.getDiscountRate(),
+
                 product.getStock(),
-                product.getDeadline().atOffset(ZoneOffset.UTC),
-                product.getPickupStartAt().atOffset(ZoneOffset.UTC),
-                product.getPickupEndAt().atOffset(ZoneOffset.UTC),
+
+                product.getDeadline()
+                        .atOffset(ZoneOffset.UTC),
+
+                product.getPickupStartAt()
+                        .atOffset(ZoneOffset.UTC),
+
+                product.getPickupEndAt()
+                        .atOffset(ZoneOffset.UTC),
+
                 product.getStatus(),
+
                 thumbnail,
-                images,
-                product.getCreatedAt().atOffset(ZoneOffset.UTC),
-                product.getUpdatedAt().atOffset(ZoneOffset.UTC)
+
+                urls,
+
+                distanceKm,
+
+                product.getCreatedAt()
+                        .atOffset(ZoneOffset.UTC),
+
+                product.getUpdatedAt()
+                        .atOffset(ZoneOffset.UTC)
         );
     }
 }

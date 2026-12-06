@@ -3,6 +3,7 @@ package com.lastbite.backend.controller;
 import com.lastbite.backend.dto.product.ProductCreateRequest;
 import com.lastbite.backend.dto.product.ProductUpdateRequest;
 import com.lastbite.backend.dto.product.ProductResponse;
+import com.lastbite.backend.dto.product.ProductSearchRequest;
 
 import com.lastbite.backend.security.CustomUserDetails;
 import com.lastbite.backend.service.ProductService;
@@ -59,6 +60,26 @@ public class ProductController {
 
 
     // ==============================
+    // 소비자 상품 목록 조회 및 검색
+    // ==============================
+
+    @GetMapping
+    public ResponseEntity<List<ProductResponse>> searchProducts(
+
+            @Valid
+            @ModelAttribute
+            ProductSearchRequest request
+
+    ) {
+
+        List<ProductResponse> response =
+                productService.searchProducts(request);
+
+        return ResponseEntity.ok(response);
+    }
+
+
+    // ==============================
     // 소비자 상품 상세 조회
     // ==============================
 
@@ -70,14 +91,15 @@ public class ProductController {
 
     ) {
 
-        return ResponseEntity.ok(
-                productService.getProduct(productId)
-        );
+        ProductResponse response =
+                productService.getProduct(productId);
+
+        return ResponseEntity.ok(response);
     }
 
 
     // ==============================
-    // 판매자 본인 상품 목록 조회
+    // 판매자 전체 상품 조회
     // ==============================
 
     @GetMapping("/me")
@@ -89,16 +111,17 @@ public class ProductController {
 
     ) {
 
-        return ResponseEntity.ok(
+        List<ProductResponse> response =
                 productService.getMyProducts(
                         userDetails.getMemberId()
-                )
-        );
+                );
+
+        return ResponseEntity.ok(response);
     }
 
 
     // ==============================
-    // 판매자 본인 상품 상세 조회
+    // 판매자 상품 상세 조회
     // ==============================
 
     @GetMapping("/me/{productId}")
@@ -113,12 +136,13 @@ public class ProductController {
 
     ) {
 
-        return ResponseEntity.ok(
+        ProductResponse response =
                 productService.getMyProduct(
                         userDetails.getMemberId(),
                         productId
-                )
-        );
+                );
+
+        return ResponseEntity.ok(response);
     }
 
 
@@ -142,13 +166,14 @@ public class ProductController {
 
     ) {
 
-        return ResponseEntity.ok(
+        ProductResponse response =
                 productService.updateProduct(
                         userDetails.getMemberId(),
                         productId,
                         request
-                )
-        );
+                );
+
+        return ResponseEntity.ok(response);
     }
 
 

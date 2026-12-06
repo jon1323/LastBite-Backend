@@ -1,7 +1,9 @@
 package com.lastbite.backend.repository;
 
 import com.lastbite.backend.entity.Product;
+
 import com.lastbite.backend.entity.enums.ProductStatus;
+import com.lastbite.backend.entity.enums.StoreStatus;
 
 import jakarta.persistence.LockModeType;
 
@@ -10,6 +12,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -18,15 +21,17 @@ import java.util.Optional;
 public interface ProductRepository
         extends JpaRepository<Product, Long> {
 
+
     // ==============================
-    // 매장 및 판매자별 상품 조회
+    // 기존 상품 조회
     // ==============================
 
     List<Product> findByStore_IdOrderByCreatedAtDesc(
             Long storeId
     );
 
-    List<Product> findByStore_Member_IdOrderByCreatedAtDesc(
+    List<Product>
+    findByStore_Member_IdOrderByCreatedAtDesc(
             Long memberId
     );
 
@@ -35,60 +40,48 @@ public interface ProductRepository
             Long memberId
     );
 
-
-    // ==============================
-    // 카테고리 및 상품명 조회
-    // ==============================
-
     List<Product> findByCategory_Id(
             Long categoryId
     );
 
     List<Product> findByNameContainingIgnoreCase(
-            String keyword
+            String name
     );
-
-
-    // ==============================
-    // 상품 상태별 조회
-    // ==============================
 
     List<Product> findByStatus(
             ProductStatus status
     );
 
-    List<Product> findByStatusAndStockGreaterThanAndDeadlineAfter(
+    List<Product>
+    findByStatusAndStockGreaterThanAndDeadlineAfter(
             ProductStatus status,
             int stock,
-            LocalDateTime now
+            LocalDateTime deadline
     );
 
-    List<Product> findByStatusAndDeadlineLessThanEqual(
+    List<Product>
+    findByStatusAndDeadlineLessThanEqual(
             ProductStatus status,
-            LocalDateTime now
+            LocalDateTime deadline
     );
 
-    List<Product> findByStatusInAndDeadlineLessThanEqual(
+    List<Product>
+    findByStatusInAndDeadlineLessThanEqual(
             Collection<ProductStatus> statuses,
-            LocalDateTime now
+            LocalDateTime deadline
     );
-
-
-    // ==============================
-    // 매장별 판매 가능 상품 조회
-    // ==============================
 
     List<Product>
     findByStore_IdAndStatusAndStockGreaterThanAndDeadlineAfterOrderByCreatedAtDesc(
             Long storeId,
             ProductStatus status,
             int stock,
-            LocalDateTime now
+            LocalDateTime deadline
     );
 
 
     // ==============================
-    // 상품 동시성 제어
+    // 상품 비관적 잠금
     // ==============================
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -99,5 +92,126 @@ public interface ProductRepository
             """)
     Optional<Product> findByIdForUpdate(
             @Param("id") Long id
+    );
+
+
+    // ==============================
+    // 위치 제한 없는 상품 검색
+    // ==============================
+
+    @Query("""
+            SELECT p
+            FROM Product p
+            JOIN FETCH p.store s
+            JOIN FETCH p.category c
+            WHERE p.status = :productStatus
+              AND p.stock > 0
+              AND p.deadline > :now
+              AND s.status = :storeStatus
+              AND c.active = true
+              AND (
+                  :category IS NULL
+                  OR c.name = :category
+              )
+              AND (
+                  :keyword IS NULL
+                  OR LOWER(p.name) LIKE
+                     LOWER(CONCAT('%', :keyword, '%'))
+                  OR LOWER(s.name) LIKE
+                     LOWER(CONCAT('%', :keyword, '%'))
+              )
+            """)
+    List<Product> searchAvailableProducts(
+
+            @Param("productStatus")
+            ProductStatus productStatus,
+
+            @Param("storeStatus")
+            StoreStatus storeStatus,
+
+            @Param("now")
+            LocalDateTime now,
+
+            @Param("category")
+            String category,
+
+            @Param("keyword")
+            String keyword
+    );
+
+
+    // ==============================
+    // 위치 기반 상품 검색
+    // ==============================
+
+    @Query("""
+            SELECT p
+            FROM Product p
+            JOIN FETCH p.store s
+            JOIN FETCH p.category c
+            WHERE p.status = :productStatus
+              AND p.stock > 0
+              AND p.deadline > :now
+              AND s.status = :storeStatus
+              AND c.active = true
+              AND s.latitude BETWEEN
+                  :minLatitude AND :maxLatitude
+              AND (
+                  (
+                      :crossesDateLine = false
+                      AND s.longitude BETWEEN
+                          :minLongitude AND :maxLongitude
+                  )
+                  OR (
+                      :crossesDateLine = true
+                      AND (
+                          s.longitude >= :minLongitude
+                          OR s.longitude <= :maxLongitude
+                      )
+                  )
+              )
+              AND (
+                  :category IS NULL
+                  OR c.name = :category
+              )
+              AND (
+                  :keyword IS NULL
+                  OR LOWER(p.name) LIKE
+                     LOWER(CONCAT('%', :keyword, '%'))
+                  OR LOWER(s.name) LIKE
+                     LOWER(CONCAT('%', :keyword, '%'))
+              )
+            """)
+    List<Product> searchNearbyAvailableProducts(
+
+            @Param("productStatus")
+            ProductStatus productStatus,
+
+            @Param("storeStatus")
+            StoreStatus storeStatus,
+
+            @Param("now")
+            LocalDateTime now,
+
+            @Param("category")
+            String category,
+
+            @Param("keyword")
+            String keyword,
+
+            @Param("minLatitude")
+            BigDecimal minLatitude,
+
+            @Param("maxLatitude")
+            BigDecimal maxLatitude,
+
+            @Param("minLongitude")
+            BigDecimal minLongitude,
+
+            @Param("maxLongitude")
+            BigDecimal maxLongitude,
+
+            @Param("crossesDateLine")
+            boolean crossesDateLine
     );
 }
