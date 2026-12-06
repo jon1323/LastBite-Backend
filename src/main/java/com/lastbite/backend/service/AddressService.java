@@ -58,8 +58,17 @@ public class AddressService {
     // 도로명주소 검색
     public List<AddressResponse> searchAddress(String keyword) {
 
+        // API 승인키 설정 여부 확인
+        if (searchKey == null || searchKey.isBlank()) {
+            throw new BusinessException(
+                    ErrorCode.ADDRESS_API_UNAVAILABLE
+            );
+        }
+
+        // 검색어 검증
         validateKeyword(keyword);
 
+        // API 요청 파라미터 구성
         MultiValueMap<String, String> params =
                 new LinkedMultiValueMap<>();
 
@@ -94,7 +103,6 @@ public class AddressService {
 
         return parseAddressResponse(response);
     }
-
     // API 응답 데이터 변환
     private List<AddressResponse> parseAddressResponse(
             String response
