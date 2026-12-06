@@ -43,8 +43,49 @@ public class Store extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private String phone;
 
-    @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
+    @Builder.Default
     private StoreStatus status = StoreStatus.ACTIVE;
+
+
+    // 매장 정보 수정
+    public void update(
+            String name,
+            String description,
+            String address,
+            String detailAddress,
+            BigDecimal latitude,
+            BigDecimal longitude,
+            String phone
+    ) {
+        this.name = name;
+        this.description = description;
+        this.address = address;
+        this.detailAddress = detailAddress;
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.phone = phone;
+    }
+
+    // 매장 비활성화
+    public void deactivate() {
+        this.status = StoreStatus.INACTIVE;
+    }
+
+    // 매장 활성 상태 확인
+    public boolean isActive() {
+        return this.status == StoreStatus.ACTIVE;
+    }
+
+    // 매장 비활성 상태 확인
+    public boolean isInactive() {
+        return this.status == StoreStatus.INACTIVE;
+    }
+
+    // 매장 소유자 확인
+    public boolean isOwnedBy(Long memberId) {
+        return memberId != null
+                && this.member.getId().equals(memberId);
+    }
 }

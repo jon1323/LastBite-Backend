@@ -55,3 +55,12 @@ aws:
 jwt:
   secret: ${JWT_SECRET}
   access-token-expiration: 1800000
+
+juso:
+  search:
+    url: https://business.juso.go.kr/addrlink/addrLinkApi.do
+    key: ${JUSO_SEARCH_KEY}
+  coordinate:
+    url: https://business.juso.go.kr/addrlink/addrCoordApi.do
+    key: ${JUSO_COORD_KEY:}
+    source-crs: ${JUSO_SOURCE_CRS:}

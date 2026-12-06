@@ -3,14 +3,13 @@ package com.lastbite.backend.config;
 import com.lastbite.backend.security.CustomUserDetailsService;
 import com.lastbite.backend.security.JwtAuthenticationFilter;
 import com.lastbite.backend.security.JwtTokenProvider;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,6 +18,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -27,7 +27,6 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-
         return new BCryptPasswordEncoder(12);
     }
 
@@ -43,30 +42,49 @@ public class SecurityConfig {
                 );
 
         http
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.disable())
+                .formLogin(form -> form.disable())
+                .httpBasic(basic -> basic.disable())
+                .logout(logout -> logout.disable())
+                .requestCache(cache -> cache.disable())
 
-                .formLogin(AbstractHttpConfigurer::disable)
-
-                .httpBasic(AbstractHttpConfigurer::disable)
-
-                .logout(AbstractHttpConfigurer::disable)
-
-                .requestCache(AbstractHttpConfigurer::disable)
-
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
                         )
                 )
 
                 .authorizeHttpRequests(auth -> auth
 
+                        // 회원가입 및 로그인
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/signup",
                                 "/api/auth/login"
                         ).permitAll()
 
+                        // 판매자 전용 매장 관리 API
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/stores"
+                        ).hasRole("SELLER")
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/stores/me"
+                        ).hasRole("SELLER")
+
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/stores/*"
+                        ).hasRole("SELLER")
+
+                        .requestMatchers(
+                                HttpMethod.DELETE,
+                                "/api/stores/*"
+                        ).hasRole("SELLER")
+
+                        // 공개 조회 API
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/products",
@@ -76,6 +94,7 @@ public class SecurityConfig {
                                 "/api/stores/*/products"
                         ).permitAll()
 
+                        // 나머지 요청은 인증 필요
                         .anyRequest().authenticated()
                 )
 
@@ -83,15 +102,10 @@ public class SecurityConfig {
 
                         .authenticationEntryPoint(
                                 (request, response, authException) -> {
-
-                                    response.setStatus(
-                                            HttpServletResponse.SC_UNAUTHORIZED
-                                    );
-
+                                    response.setStatus(401);
                                     response.setContentType(
                                             "application/json;charset=UTF-8"
                                     );
-
                                     response.getWriter().write(
                                             "{\"message\":\"인증이 필요합니다.\"}"
                                     );
@@ -100,15 +114,10 @@ public class SecurityConfig {
 
                         .accessDeniedHandler(
                                 (request, response, accessDeniedException) -> {
-
-                                    response.setStatus(
-                                            HttpServletResponse.SC_FORBIDDEN
-                                    );
-
+                                    response.setStatus(403);
                                     response.setContentType(
                                             "application/json;charset=UTF-8"
                                     );
-
                                     response.getWriter().write(
                                             "{\"message\":\"접근 권한이 없습니다.\"}"
                                     );
