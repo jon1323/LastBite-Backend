@@ -224,7 +224,105 @@ public enum ErrorCode {
     PRODUCT_IMAGE_URL_GENERATION_FAILED(
             HttpStatus.BAD_GATEWAY,
         "상품 이미지 조회 URL 생성에 실패했습니다."
-    );
+    ),
+
+    // ==============================
+    // 예약 관련 오류
+    // ==============================
+
+    CONSUMER_REQUIRED(
+            HttpStatus.FORBIDDEN,
+        "소비자 회원만 이용할 수 있습니다."
+    ),
+
+    RESERVATION_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+        "예약 정보를 찾을 수 없습니다."
+    ),
+
+    RESERVATION_ACCESS_DENIED(
+            HttpStatus.FORBIDDEN,
+        "해당 예약에 대한 접근 권한이 없습니다."
+    ),
+
+    INVALID_RESERVATION_QUANTITY(
+            HttpStatus.BAD_REQUEST,
+        "예약 수량이 올바르지 않습니다."
+    ),
+
+    INSUFFICIENT_STOCK(
+            HttpStatus.CONFLICT,
+        "상품의 남은 재고가 부족합니다."
+    ),
+
+    INVALID_RESERVATION_AMOUNT(
+            HttpStatus.BAD_REQUEST,
+        "예약 금액이 올바르지 않습니다."
+    ),
+
+    RESERVATION_ALREADY_CANCELLED(
+            HttpStatus.CONFLICT,
+        "이미 취소된 예약입니다."
+    ),
+
+    RESERVATION_ALREADY_COMPLETED(
+            HttpStatus.CONFLICT,
+        "이미 픽업이 완료된 예약입니다."
+    ),
+
+    RESERVATION_CANCEL_DEADLINE_EXCEEDED(
+            HttpStatus.CONFLICT,
+        "예약 취소 가능 시간이 지났습니다."
+    ),
+
+    RESERVATION_INVALID_STATUS(
+            HttpStatus.CONFLICT,
+        "현재 예약 상태에서는 해당 작업을 수행할 수 없습니다."
+    ),
+
+    RESERVATION_NUMBER_GENERATION_FAILED(
+            HttpStatus.INTERNAL_SERVER_ERROR,
+        "예약 번호를 생성하지 못했습니다."
+    ),
+
+    // ==============================
+    // 픽업 관련 오류
+    // ==============================
+
+        PICKUP_NOT_FOUND(
+                HttpStatus.NOT_FOUND,
+            "픽업 정보를 찾을 수 없습니다."
+        ),
+
+        PICKUP_ACCESS_DENIED(
+                HttpStatus.FORBIDDEN,
+            "해당 픽업에 대한 접근 권한이 없습니다."
+        ),
+
+        PICKUP_INVALID_CODE(
+                HttpStatus.BAD_REQUEST,
+            "픽업 인증 코드가 올바르지 않습니다."
+        ),
+
+        PICKUP_ALREADY_COMPLETED(
+                HttpStatus.CONFLICT,
+            "이미 픽업이 완료되었습니다."
+        ),
+
+        PICKUP_NOT_STARTED(
+                HttpStatus.CONFLICT,
+            "아직 픽업 가능 시간이 아닙니다."
+        ),
+
+        PICKUP_EXPIRED(
+                HttpStatus.CONFLICT,
+            "픽업 가능 시간이 지났습니다."
+        ),
+
+        PICKUP_INVALID_STATUS(
+                HttpStatus.CONFLICT,
+            "현재 픽업 상태에서는 해당 작업을 수행할 수 없습니다."
+        );
 
 
     // ==============================

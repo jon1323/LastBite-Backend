@@ -10,14 +10,16 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 public interface ReservationRepository
         extends JpaRepository<Reservation, Long> {
 
+
     // ==============================
-    // 예약번호 조회
+    // 예약 번호 조회
     // ==============================
 
     Optional<Reservation> findByReservationNumber(
@@ -30,7 +32,7 @@ public interface ReservationRepository
 
 
     // ==============================
-    // 소비자별 예약 조회
+    // 소비자 예약 조회
     // ==============================
 
     List<Reservation> findByMember_IdOrderByReservedAtDesc(
@@ -50,22 +52,12 @@ public interface ReservationRepository
 
 
     // ==============================
-    // 상품 및 매장별 예약 조회
+    // 상품별 예약 조회
     // ==============================
 
     List<Reservation> findByProduct_IdOrderByReservedAtDesc(
             Long productId
     );
-
-    List<Reservation>
-    findByProduct_Store_IdOrderByReservedAtDesc(
-            Long storeId
-    );
-
-
-    // ==============================
-    // 상품 예약 상태 확인
-    // ==============================
 
     boolean existsByProduct_IdAndStatus(
             Long productId,
@@ -79,7 +71,53 @@ public interface ReservationRepository
 
 
     // ==============================
-    // 예약 동시성 제어
+    // 매장별 예약 조회
+    // ==============================
+
+    List<Reservation>
+    findByProduct_Store_IdOrderByReservedAtDesc(
+            Long storeId
+    );
+
+
+    // ==============================
+    // 판매자 예약 조회
+    // ==============================
+
+    List<Reservation>
+    findByProduct_Store_Member_IdOrderByReservedAtDesc(
+            Long memberId
+    );
+
+    List<Reservation>
+    findByProduct_Store_Member_IdAndStatusOrderByReservedAtDesc(
+            Long memberId,
+            ReservationStatus status
+    );
+
+    Optional<Reservation>
+    findByIdAndProduct_Store_Member_Id(
+            Long reservationId,
+            Long memberId
+    );
+
+
+    // ==============================
+    // 예약에 연결된 상품 ID 조회
+    // ==============================
+
+    @Query("""
+            SELECT r.product.id
+            FROM Reservation r
+            WHERE r.id = :reservationId
+            """)
+    Optional<Long> findProductIdByReservationId(
+            @Param("reservationId") Long reservationId
+    );
+
+
+    // ==============================
+    // 예약 비관적 잠금
     // ==============================
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -90,5 +128,31 @@ public interface ReservationRepository
             """)
     Optional<Reservation> findByIdForUpdate(
             @Param("id") Long id
+    );
+
+
+    // ==============================
+    // 미수령 처리 대상 예약 조회
+    // ==============================
+
+    @Query("""
+            SELECT r.id
+            FROM Reservation r
+            WHERE r.status = :status
+              AND r.product.pickupEndAt <= :now
+            ORDER BY r.id ASC
+            """)
+    List<Long> findExpiredReservationIds(
+
+            @Param("status")
+            ReservationStatus status,
+
+            @Param("now")
+            LocalDateTime now
+    );
+
+    boolean existsByIdAndMember_Id(
+            Long reservationId,
+            Long memberId
     );
 }

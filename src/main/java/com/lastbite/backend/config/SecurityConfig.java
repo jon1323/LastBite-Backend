@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
 import org.springframework.http.HttpMethod;
 
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -29,6 +30,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
+
     private final CustomUserDetailsService customUserDetailsService;
 
 
@@ -38,6 +40,7 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
+
         return new BCryptPasswordEncoder(12);
     }
 
@@ -59,21 +62,22 @@ public class SecurityConfig {
 
         http
 
-                // REST API 기본 설정
                 .csrf(AbstractHttpConfigurer::disable)
+
                 .formLogin(AbstractHttpConfigurer::disable)
+
                 .httpBasic(AbstractHttpConfigurer::disable)
+
                 .logout(AbstractHttpConfigurer::disable)
+
                 .requestCache(AbstractHttpConfigurer::disable)
 
-                // JWT 기반 세션 관리
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
                         )
                 )
 
-                // API 접근 권한 설정
                 .authorizeHttpRequests(auth -> auth
 
                         // ==============================
@@ -88,7 +92,7 @@ public class SecurityConfig {
 
 
                         // ==============================
-                        // 판매자 전용 매장 API
+                        // 판매자 매장 관리
                         // ==============================
 
                         .requestMatchers(
@@ -113,7 +117,7 @@ public class SecurityConfig {
 
 
                         // ==============================
-                        // 판매자 전용 상품 API
+                        // 판매자 상품 관리
                         // ==============================
 
                         .requestMatchers(
@@ -139,7 +143,7 @@ public class SecurityConfig {
 
 
                         // ==============================
-                        // 판매자 전용 상품 이미지 API
+                        // 판매자 상품 이미지 관리
                         // ==============================
 
                         .requestMatchers(
@@ -150,6 +154,38 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.DELETE,
                                 "/api/products/*/images/*"
+                        ).hasRole("SELLER")
+
+
+                        // ==============================
+                        // 소비자 예약 관리
+                        // ==============================
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/reservations"
+                        ).hasRole("CONSUMER")
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/reservations/me",
+                                "/api/reservations/me/**"
+                        ).hasRole("CONSUMER")
+
+                        .requestMatchers(
+                                HttpMethod.PATCH,
+                                "/api/reservations/*/cancel"
+                        ).hasRole("CONSUMER")
+
+
+                        // ==============================
+                        // 판매자 예약 관리
+                        // ==============================
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/reservations/seller",
+                                "/api/reservations/seller/**"
                         ).hasRole("SELLER")
 
 
@@ -167,15 +203,22 @@ public class SecurityConfig {
                         ).permitAll()
 
 
-                        // 나머지 API는 인증 필요
+                        // ==============================
+                        // 그 외 인증 필요
+                        // ==============================
+
                         .anyRequest().authenticated()
                 )
 
-                // 인증 및 인가 오류 처리
+
+                // ==============================
+                // 인증 및 권한 오류 처리
+                // ==============================
+
                 .exceptionHandling(exception -> exception
 
                         .authenticationEntryPoint(
-                                (request, response, e) -> {
+                                (request, response, authException) -> {
 
                                     response.setStatus(401);
 
@@ -190,7 +233,7 @@ public class SecurityConfig {
                         )
 
                         .accessDeniedHandler(
-                                (request, response, e) -> {
+                                (request, response, accessDeniedException) -> {
 
                                     response.setStatus(403);
 
@@ -205,7 +248,11 @@ public class SecurityConfig {
                         )
                 )
 
-                // JWT 인증 필터 등록
+
+                // ==============================
+                // JWT 인증 필터
+                // ==============================
+
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class
