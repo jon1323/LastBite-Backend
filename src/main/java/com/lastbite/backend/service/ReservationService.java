@@ -23,11 +23,9 @@ import com.lastbite.backend.repository.PickupRepository;
 import com.lastbite.backend.repository.ProductImageRepository;
 
 import com.lastbite.backend.util.ReservationNumberGenerator;
-import com.lastbite.backend.util.PickupCodeGenerator;
 
 import lombok.RequiredArgsConstructor;
 
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +45,6 @@ public class ReservationService {
     private final PickupRepository pickupRepository;
     private final ProductImageRepository productImageRepository;
 
-    private final PasswordEncoder passwordEncoder;
     private final S3Service s3Service;
 
     private static final int MAX_NUMBER_GENERATION_ATTEMPTS = 5;
@@ -77,16 +74,10 @@ public class ReservationService {
             );
         }
 
-        // 2. 예약 번호 및 픽업 인증 코드 생성
+        // 2. 고유 예약 번호 생성
 
         String reservationNumber =
                 generateUniqueReservationNumber();
-
-        String pickupCode =
-                PickupCodeGenerator.generate();
-
-        String encodedPickupCode =
-                passwordEncoder.encode(pickupCode);
 
         // 3. 상품 조회 및 비관적 잠금
 
@@ -154,16 +145,13 @@ public class ReservationService {
                         reservation
                 );
 
-        // 8. 픽업 인증 정보 생성
+        // 8. 픽업 정보 생성
+        // QR 토큰은 소비자의 발급 요청 시 생성
 
         Pickup pickup =
                 Pickup.builder()
 
                         .reservation(savedReservation)
-
-                        .verificationCode(
-                                encodedPickupCode
-                        )
 
                         .status(PickupStatus.PENDING)
 
@@ -178,8 +166,7 @@ public class ReservationService {
 
         return toResponse(
                 savedReservation,
-                savedPickup,
-                pickupCode
+                savedPickup
         );
     }
 
@@ -321,6 +308,8 @@ public class ReservationService {
         validateConsumer(memberId);
 
         // 2. 예약 소유권 사전 확인
+        // Entity를 미리 조회하지 않아
+        // 영속성 컨텍스트의 이전 상태 사용 방지
 
         if (!reservationRepository.existsByIdAndMember_Id(
                 reservationId,
@@ -393,7 +382,7 @@ public class ReservationService {
                 reservation.getQuantity()
         );
 
-        // 9. 픽업 취소
+        // 9. 픽업 취소 및 QR 토큰 무효화
 
         pickup.cancel();
 
@@ -405,8 +394,7 @@ public class ReservationService {
 
         return toResponse(
                 reservation,
-                pickup,
-                null
+                pickup
         );
     }
 
@@ -677,8 +665,7 @@ public class ReservationService {
 
         return toResponse(
                 reservation,
-                pickup,
-                null
+                pickup
         );
     }
 
@@ -689,8 +676,7 @@ public class ReservationService {
 
     private ReservationResponse toResponse(
             Reservation reservation,
-            Pickup pickup,
-            String pickupCode
+            Pickup pickup
     ) {
 
         List<String> imageUrls =
@@ -722,8 +708,6 @@ public class ReservationService {
                 reservation,
 
                 pickup.getStatus(),
-
-                pickupCode,
 
                 imageUrls,
 

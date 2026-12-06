@@ -14,53 +14,36 @@ import java.util.List;
 public record ReservationResponse(
 
         Long reservationId,
-
         String reservationNumber,
 
         Long memberId,
-
         String memberName,
 
         Long productId,
-
         String productName,
 
         Long storeId,
-
         String storeName,
-
         String storeAddress,
-
         String storeDetailAddress,
-
         String storePhone,
 
         int quantity,
-
         int unitPrice,
-
         int totalPrice,
 
         ReservationStatus status,
-
         PickupStatus pickupStatus,
-
-        String pickupCode,
 
         String imageUrl,
 
         OffsetDateTime deadline,
-
         OffsetDateTime pickupStartAt,
-
         OffsetDateTime pickupEndAt,
 
         OffsetDateTime reservedAt,
-
         OffsetDateTime cancelledAt,
-
         OffsetDateTime pickedUpAt,
-
         OffsetDateTime updatedAt
 
 ) {
@@ -70,8 +53,6 @@ public record ReservationResponse(
             Reservation reservation,
 
             PickupStatus pickupStatus,
-
-            String pickupCode,
 
             List<String> imageUrls,
 
@@ -85,48 +66,38 @@ public record ReservationResponse(
         Store store =
                 product.getStore();
 
-        String thumbnail =
+        String imageUrl =
                 imageUrls == null || imageUrls.isEmpty()
+
                         ? null
+
                         : imageUrls.get(0);
 
         return new ReservationResponse(
 
                 reservation.getId(),
-
                 reservation.getReservationNumber(),
 
                 reservation.getMember().getId(),
-
                 reservation.getMember().getName(),
 
                 product.getId(),
-
                 product.getName(),
 
                 store.getId(),
-
                 store.getName(),
-
                 store.getAddress(),
-
                 store.getDetailAddress(),
-
                 store.getPhone(),
 
                 reservation.getQuantity(),
-
                 reservation.getUnitPrice(),
-
                 reservation.getTotalPrice(),
 
                 reservation.getStatus(),
-
                 pickupStatus,
 
-                pickupCode,
-
-                thumbnail,
+                imageUrl,
 
                 product.getDeadline()
                         .atOffset(ZoneOffset.UTC),
@@ -141,7 +112,9 @@ public record ReservationResponse(
                         .atOffset(ZoneOffset.UTC),
 
                 reservation.getCancelledAt() == null
+
                         ? null
+
                         : reservation.getCancelledAt()
                         .atOffset(ZoneOffset.UTC),
 

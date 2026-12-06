@@ -322,7 +322,35 @@ public enum ErrorCode {
         PICKUP_INVALID_STATUS(
                 HttpStatus.CONFLICT,
             "현재 픽업 상태에서는 해당 작업을 수행할 수 없습니다."
-        );
+        ),
+    // ==============================
+    // QR 픽업 인증 관련 오류
+    // ==============================
+
+    QR_TOKEN_NOT_ISSUED(
+            HttpStatus.CONFLICT,
+        "발급된 QR 코드가 없습니다."
+    ),
+
+    QR_TOKEN_INVALID(
+            HttpStatus.BAD_REQUEST,
+        "유효하지 않은 QR 코드입니다."
+    ),
+
+    QR_TOKEN_EXPIRED(
+            HttpStatus.CONFLICT,
+        "QR 코드의 유효기간이 만료되었습니다."
+    ),
+
+    QR_TOKEN_ISSUE_TOO_FREQUENT(
+            HttpStatus.TOO_MANY_REQUESTS,
+        "잠시 후 QR 코드를 다시 발급해 주세요."
+    ),
+
+    QR_TOKEN_GENERATION_FAILED(
+            HttpStatus.INTERNAL_SERVER_ERROR,
+        "QR 코드 생성에 실패했습니다."
+    );
 
 
     // ==============================

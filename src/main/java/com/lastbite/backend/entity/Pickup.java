@@ -27,7 +27,6 @@ public class Pickup extends BaseTimeEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
             name = "reservation_id",
@@ -36,39 +35,32 @@ public class Pickup extends BaseTimeEntity {
     )
     private Reservation reservation;
 
-
-    @Column(
-            name = "verification_code",
-            nullable = false,
-            length = 255
-    )
+    @Column(name = "verification_code", length = 255)
     private String verificationCode;
 
+    @Column(name = "qr_issued_at")
+    private LocalDateTime qrIssuedAt;
+
+    @Column(name = "qr_expires_at")
+    private LocalDateTime qrExpiresAt;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default
-    private PickupStatus status =
-            PickupStatus.PENDING;
-
+    private PickupStatus status = PickupStatus.PENDING;
 
     @Column(name = "picked_up_at")
     private LocalDateTime pickedUpAt;
 
 
     // ==============================
-    // 소비자 소유권 확인
+    // 소유권 검증
     // ==============================
 
     public boolean isOwnedBy(Long memberId) {
 
         return reservation.isOwnedBy(memberId);
     }
-
-
-    // ==============================
-    // 판매자 소유권 확인
-    // ==============================
 
     public boolean isOwnedBySeller(Long memberId) {
 
@@ -102,7 +94,7 @@ public class Pickup extends BaseTimeEntity {
 
 
     // ==============================
-    // 픽업 가능 여부 확인
+    // 픽업 가능 여부
     // ==============================
 
     public boolean canPickup() {
@@ -110,17 +102,99 @@ public class Pickup extends BaseTimeEntity {
         LocalDateTime now =
                 LocalDateTime.now(ZoneOffset.UTC);
 
-        Product product =
-                reservation.getProduct();
-
         return isPending()
                 && reservation.isConfirmed()
                 && !now.isBefore(
-                product.getPickupStartAt()
+                reservation.getProduct()
+                        .getPickupStartAt()
         )
                 && now.isBefore(
-                product.getPickupEndAt()
+                reservation.getProduct()
+                        .getPickupEndAt()
         );
+    }
+
+
+    // ==============================
+    // QR 인증 토큰 발급
+    // ==============================
+
+    public void issueQrToken(String tokenHash) {
+
+        validatePendingStatus();
+
+        if (!reservation.isConfirmed()) {
+
+            throw new BusinessException(
+                    ErrorCode.RESERVATION_INVALID_STATUS
+            );
+        }
+
+        LocalDateTime now =
+                LocalDateTime.now(ZoneOffset.UTC);
+
+        LocalDateTime pickupEndAt =
+                reservation.getProduct()
+                        .getPickupEndAt();
+
+        if (!now.isBefore(pickupEndAt)) {
+
+            throw new BusinessException(
+                    ErrorCode.PICKUP_EXPIRED
+            );
+        }
+
+        if (tokenHash == null
+                || !tokenHash.matches("[a-f0-9]{64}")) {
+
+            throw new BusinessException(
+                    ErrorCode.PICKUP_INVALID_CODE
+            );
+        }
+
+        LocalDateTime expiresAt =
+                now.plusMinutes(5);
+
+        if (expiresAt.isAfter(pickupEndAt)) {
+
+            expiresAt = pickupEndAt;
+        }
+
+        this.verificationCode = tokenHash;
+        this.qrIssuedAt = now;
+        this.qrExpiresAt = expiresAt;
+    }
+
+
+    // ==============================
+    // QR 토큰 유효 여부
+    // ==============================
+
+    public boolean hasValidQrToken() {
+
+        LocalDateTime now =
+                LocalDateTime.now(ZoneOffset.UTC);
+
+        return isPending()
+                && reservation.isConfirmed()
+                && verificationCode != null
+                && verificationCode.matches("[a-f0-9]{64}")
+                && qrIssuedAt != null
+                && qrExpiresAt != null
+                && !now.isBefore(qrIssuedAt)
+                && now.isBefore(qrExpiresAt);
+    }
+
+
+    // ==============================
+    // QR 토큰 무효화
+    // ==============================
+
+    public void invalidateQrToken() {
+
+        this.verificationCode = null;
+        this.qrIssuedAt = null;
+        this.qrExpiresAt = null;
     }
 
 
@@ -142,25 +216,37 @@ public class Pickup extends BaseTimeEntity {
         LocalDateTime now =
                 LocalDateTime.now(ZoneOffset.UTC);
 
-        Product product =
-                reservation.getProduct();
-
-        if (now.isBefore(product.getPickupStartAt())) {
+        if (now.isBefore(
+                reservation.getProduct()
+                        .getPickupStartAt()
+        )) {
 
             throw new BusinessException(
                     ErrorCode.PICKUP_NOT_STARTED
             );
         }
 
-        if (!now.isBefore(product.getPickupEndAt())) {
+        if (!now.isBefore(
+                reservation.getProduct()
+                        .getPickupEndAt()
+        )) {
 
             throw new BusinessException(
                     ErrorCode.PICKUP_EXPIRED
             );
         }
 
+        if (!hasValidQrToken()) {
+
+            throw new BusinessException(
+                    ErrorCode.PICKUP_INVALID_CODE
+            );
+        }
+
         this.status = PickupStatus.COMPLETED;
         this.pickedUpAt = now;
+
+        invalidateQrToken();
     }
 
 
@@ -180,6 +266,8 @@ public class Pickup extends BaseTimeEntity {
         }
 
         this.status = PickupStatus.CANCELLED;
+
+        invalidateQrToken();
     }
 
 
@@ -202,7 +290,8 @@ public class Pickup extends BaseTimeEntity {
                 LocalDateTime.now(ZoneOffset.UTC);
 
         if (now.isBefore(
-                reservation.getProduct().getPickupEndAt()
+                reservation.getProduct()
+                        .getPickupEndAt()
         )) {
 
             throw new BusinessException(
@@ -211,54 +300,13 @@ public class Pickup extends BaseTimeEntity {
         }
 
         this.status = PickupStatus.EXPIRED;
+
+        invalidateQrToken();
     }
 
 
     // ==============================
-    // 픽업 인증 코드 재발급
-    // ==============================
-
-    public void updateVerificationCode(
-            String encodedVerificationCode
-    ) {
-
-        validatePendingStatus();
-
-        if (!reservation.isConfirmed()) {
-
-            throw new BusinessException(
-                    ErrorCode.RESERVATION_INVALID_STATUS
-            );
-        }
-
-        LocalDateTime now =
-                LocalDateTime.now(ZoneOffset.UTC);
-
-        if (!now.isBefore(
-                reservation.getProduct().getPickupEndAt()
-        )) {
-
-            throw new BusinessException(
-                    ErrorCode.PICKUP_EXPIRED
-            );
-        }
-
-        if (encodedVerificationCode == null
-                || encodedVerificationCode.isBlank()
-                || encodedVerificationCode.length() > 255) {
-
-            throw new BusinessException(
-                    ErrorCode.PICKUP_INVALID_CODE
-            );
-        }
-
-        this.verificationCode =
-                encodedVerificationCode;
-    }
-
-
-    // ==============================
-    // 픽업 상태 검증
+    // 대기 상태 검증
     // ==============================
 
     private void validatePendingStatus() {

@@ -47,12 +47,19 @@ public interface PickupRepository
             Long memberId
     );
 
+    Optional<Pickup>
+    findByReservation_IdAndReservation_Member_Id(
+            Long reservationId,
+            Long memberId
+    );
+
 
     // ==============================
     // 매장별 픽업 조회
     // ==============================
 
-    List<Pickup> findByReservation_Product_Store_Id(
+    List<Pickup>
+    findByReservation_Product_Store_Id(
             Long storeId
     );
 
@@ -63,6 +70,64 @@ public interface PickupRepository
 
     List<Pickup>
     findByReservation_Product_Store_Member_Id(
+            Long memberId
+    );
+
+    List<Pickup>
+    findByReservation_Product_Store_Member_IdOrderByCreatedAtDesc(
+            Long memberId
+    );
+
+    List<Pickup>
+    findByReservation_Product_Store_Member_IdAndStatusOrderByCreatedAtDesc(
+            Long memberId,
+            PickupStatus status
+    );
+
+    Optional<Pickup>
+    findByReservation_IdAndReservation_Product_Store_Member_Id(
+            Long reservationId,
+            Long memberId
+    );
+
+
+    // ==============================
+    // QR 토큰 해시 조회
+    // ==============================
+
+    Optional<Pickup> findByVerificationCodeAndStatus(
+            String verificationCode,
+            PickupStatus status
+    );
+
+    Optional<Pickup>
+    findByVerificationCodeAndStatusAndReservation_Product_Store_Member_Id(
+            String verificationCode,
+            PickupStatus status,
+            Long memberId
+    );
+
+
+    // ==============================
+    // QR 토큰 기반 예약 ID 조회
+    // ==============================
+
+    @Query("""
+            SELECT p.reservation.id
+            FROM Pickup p
+            WHERE p.verificationCode = :tokenHash
+              AND p.status = :status
+              AND p.reservation.product.store.member.id = :memberId
+            """)
+    Optional<Long> findReservationIdByQrTokenHash(
+
+            @Param("tokenHash")
+            String tokenHash,
+
+            @Param("status")
+            PickupStatus status,
+
+            @Param("memberId")
             Long memberId
     );
 

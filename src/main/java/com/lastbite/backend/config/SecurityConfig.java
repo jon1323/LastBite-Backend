@@ -190,6 +190,38 @@ public class SecurityConfig {
 
 
                         // ==============================
+                        // 소비자 픽업 관리
+                        // ==============================
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/pickups/me/**"
+                        ).hasRole("CONSUMER")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/pickups/*/qr"
+                        ).hasRole("CONSUMER")
+
+
+                        // ==============================
+                        // 판매자 픽업 관리
+                        // ==============================
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/pickups/seller",
+                                "/api/pickups/seller/**"
+                        ).hasRole("SELLER")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/pickups/verify",
+                                "/api/pickups/*/complete"
+                        ).hasRole("SELLER")
+
+
+                        // ==============================
                         // 공개 조회 API
                         // ==============================
 
