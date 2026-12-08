@@ -18,6 +18,8 @@ import com.lastbite.backend.repository.ProductRepository;
 import com.lastbite.backend.repository.ProductImageRepository;
 import com.lastbite.backend.repository.ReservationRepository;
 
+import java.util.List;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -42,6 +44,19 @@ public class ProductImageService {
 
     private static final int MAX_IMAGE_COUNT = 5;
 
+
+    // 판매자 본인 상품의 이미지 목록 조회
+    public List<ProductImageResponse> getImages(Long memberId, Long productId) {
+        validateSeller(memberId);
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
+        validateProductOwnership(product, memberId);
+        return productImageRepository.findByProduct_IdOrderBySortOrderAsc(productId)
+                .stream()
+                .map(image -> ProductImageResponse.from(image,
+                        s3Service.generatePresignedUrl(image.getObjectKey())))
+                .toList();
+    }
 
     // ==============================
     // 상품 이미지 등록

@@ -22,6 +22,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
+
 
 @Configuration
 @EnableWebSecurity
@@ -80,6 +82,11 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
+                        // 내부 오류 응답 처리 허용
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+
+                        // 기존 회원가입 및 로그인 권한 설정
+
                         // ==============================
                         // 회원가입 및 로그인
                         // ==============================
@@ -102,7 +109,8 @@ public class SecurityConfig {
 
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/stores/me"
+                                "/api/stores/me",
+                                "/api/stores/addresses"
                         ).hasRole("SELLER")
 
                         .requestMatchers(
@@ -154,6 +162,11 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.DELETE,
                                 "/api/products/*/images/*"
+                        ).hasRole("SELLER")
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/products/*/images"
                         ).hasRole("SELLER")
 
 
@@ -223,16 +236,15 @@ public class SecurityConfig {
 
                         // ==============================
                         // 공개 조회 API
-                        // ==============================
-
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/products",
-                                "/api/products/*",
-                                "/api/categories",
-                                "/api/stores/*",
-                                "/api/stores/*/products"
-                        ).permitAll()
+                            .requestMatchers(
+                                    HttpMethod.GET,
+                                    "/api/products",
+                                    "/api/products/*",
+                                    "/api/categories",
+                                    "/api/stores/map",
+                                    "/api/stores/*",
+                                    "/api/stores/*/products"
+                            ).permitAll()
 
 
                         // ==============================

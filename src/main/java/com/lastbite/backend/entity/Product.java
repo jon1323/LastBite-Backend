@@ -364,8 +364,8 @@ public class Product extends BaseTimeEntity {
             );
         }
 
-        // 예약 마감 시간은 픽업 종료 시간 이전
-        if (!deadline.isBefore(pickupEndAt)) {
+        // 예약 마감 시간은 픽업 종료 시간 이후일 수 없음
+        if (deadline.isAfter(pickupEndAt)) {
 
             throw new BusinessException(
                     ErrorCode.INVALID_PRODUCT_TIME

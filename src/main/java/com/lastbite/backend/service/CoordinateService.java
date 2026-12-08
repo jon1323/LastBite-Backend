@@ -1,10 +1,14 @@
+
 package com.lastbite.backend.service;
 
+import com.lastbite.backend.dto.address.AddressResponse;
 import com.lastbite.backend.dto.address.CoordinateRequest;
 import com.lastbite.backend.dto.address.CoordinateResponse;
 import com.lastbite.backend.dto.address.KakaoAddressRequest;
+
 import com.lastbite.backend.exception.BusinessException;
 import com.lastbite.backend.exception.ErrorCode;
+
 import com.lastbite.backend.util.AddressConverter;
 import com.lastbite.backend.util.CoordinateConverter;
 
@@ -26,12 +30,14 @@ public class CoordinateService {
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
+
     private final AddressConverter addressConverter;
     private final CoordinateConverter coordinateConverter;
 
     private final String coordinateUrl;
     private final String coordinateKey;
     private final String sourceCrs;
+
 
     public CoordinateService(
             ObjectMapper objectMapper,
@@ -67,28 +73,62 @@ public class CoordinateService {
                 .build();
     }
 
-    // 카카오 주소 데이터를 이용한 좌표 조회
+
+    // 1. 카카오 주소 데이터를 이용한 좌표 조회
     public CoordinateResponse getCoordinate(
             KakaoAddressRequest kakaoRequest
     ) {
 
-        validateConfiguration();
-
-        // 카카오 주소 → 좌표 API 요청 데이터
         CoordinateRequest request =
                 addressConverter.convert(kakaoRequest);
 
-        // 좌표 API 호출
-        String response = requestCoordinate(request);
-
-        // 응답 분석 및 좌표 변환
-        return parseCoordinateResponse(response, request);
+        return fetchCoordinate(request);
     }
 
-    // 좌표 API 설정 확인
+
+    // 2. 검증된 도로명주소 정보를 이용한 좌표 조회
+    public CoordinateResponse getCoordinate(
+            AddressResponse address
+    ) {
+
+        CoordinateRequest request =
+                new CoordinateRequest(
+                        address.admCd(),
+                        address.rnMgtSn(),
+                        address.udrtYn(),
+                        address.buldMnnm(),
+                        address.buldSlno(),
+                        address.bdMgtSn()
+                );
+
+        return fetchCoordinate(request);
+    }
+
+
+    // 3. 좌표 조회 공통 처리
+    private CoordinateResponse fetchCoordinate(
+            CoordinateRequest request
+    ) {
+
+        validateConfiguration();
+
+        String response = requestCoordinate(request);
+
+        return parseCoordinateResponse(
+                response,
+                request
+        );
+    }
+
+
+    // 4. 좌표 API 설정 확인
     private void validateConfiguration() {
 
-        if (coordinateKey.isBlank()
+        if (coordinateUrl == null
+                || coordinateUrl.isBlank()
+                || coordinateKey == null
+                || coordinateKey.isBlank()
+                || sourceCrs == null
                 || sourceCrs.isBlank()) {
 
             throw new BusinessException(
@@ -97,7 +137,8 @@ public class CoordinateService {
         }
     }
 
-    // 행정안전부 좌표 제공 API 호출
+
+    // 5. 행정안전부 좌표 제공 API 호출
     private String requestCoordinate(
             CoordinateRequest request
     ) {
@@ -138,7 +179,8 @@ public class CoordinateService {
         }
     }
 
-    // 좌표 API 응답 데이터 분석
+
+    // 6. 좌표 API 응답 데이터 분석
     private CoordinateResponse parseCoordinateResponse(
             String response,
             CoordinateRequest request
@@ -177,6 +219,7 @@ public class CoordinateService {
         String errorCode =
                 common.path("errorCode").asText();
 
+
         // API 정상 처리 여부 확인
         if (!"0".equals(errorCode)) {
 
@@ -185,6 +228,8 @@ public class CoordinateService {
             );
         }
 
+
+        // 좌표 검색 결과 확인
         JsonNode juso = results.path("juso");
 
         if (!juso.isArray() || juso.isEmpty()) {
@@ -194,37 +239,49 @@ public class CoordinateService {
             );
         }
 
+
         // 요청한 건물과 일치하는 응답 검색
         for (JsonNode address : juso) {
 
             String buildingCode =
                     address.path("bdMgtSn").asText();
 
+
+            // 건물관리번호 검증
             if (!request.bdMgtSn().equals(buildingCode)) {
                 continue;
             }
 
-            // 주소 식별 정보 추가 검증
+
+            // 주소 식별정보 추가 검증
             if (!request.admCd().equals(
                     address.path("admCd").asText())
+
                     || !request.rnMgtSn().equals(
                     address.path("rnMgtSn").asText())
+
                     || !request.udrtYn().equals(
                     address.path("udrtYn").asText())
+
                     || !request.buldMnnm().equals(
                     address.path("buldMnnm").asText())
+
                     || !request.buldSlno().equals(
                     address.path("buldSlno").asText())) {
 
                 continue;
             }
 
+
+            // 원본 좌표 추출
             String entX =
                     address.path("entX").asText();
 
             String entY =
                     address.path("entY").asText();
 
+
+            // 좌표 데이터 검증
             if (entX.isBlank() || entY.isBlank()) {
 
                 throw new BusinessException(
@@ -232,7 +289,8 @@ public class CoordinateService {
                 );
             }
 
-            // 원본 좌표 → GPS 위도·경도
+
+            // 원본 좌표 → GPS 위도·경도 변환
             return coordinateConverter.convert(
                     buildingCode,
                     entX,
@@ -240,6 +298,7 @@ public class CoordinateService {
                     sourceCrs
             );
         }
+
 
         // 일치하는 건물 정보가 없는 경우
         throw new BusinessException(

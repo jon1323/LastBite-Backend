@@ -220,10 +220,9 @@ public class ProductService {
                 toUtc(request.deadline());
 
         LocalDateTime pickupStartAt =
-                toUtc(request.pickupStartAt());
+                LocalDateTime.now(ZoneOffset.UTC);
 
-        LocalDateTime pickupEndAt =
-                toUtc(request.pickupEndAt());
+        LocalDateTime pickupEndAt = deadline;
 
         if (request.stock() <= 0) {
 
@@ -557,10 +556,9 @@ public class ProductService {
                 toUtc(request.deadline());
 
         LocalDateTime pickupStartAt =
-                toUtc(request.pickupStartAt());
+                LocalDateTime.now(ZoneOffset.UTC);
 
-        LocalDateTime pickupEndAt =
-                toUtc(request.pickupEndAt());
+        LocalDateTime pickupEndAt = deadline;
 
         product.update(
 

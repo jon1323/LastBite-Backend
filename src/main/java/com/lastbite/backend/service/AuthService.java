@@ -5,6 +5,8 @@ import com.lastbite.backend.dto.auth.LoginResponse;
 import com.lastbite.backend.dto.auth.SignupRequest;
 import com.lastbite.backend.dto.auth.SignupResponse;
 import com.lastbite.backend.dto.member.MemberResponse;
+import com.lastbite.backend.dto.member.MemberUpdateRequest;
+import com.lastbite.backend.dto.member.PasswordChangeRequest;
 import com.lastbite.backend.entity.Member;
 import com.lastbite.backend.entity.enums.MemberStatus;
 import com.lastbite.backend.exception.BusinessException;
@@ -155,6 +157,39 @@ public class AuthService {
         }
 
         return MemberResponse.from(member);
+    }
+
+    @Transactional
+    public MemberResponse updateMyInfo(Long memberId, MemberUpdateRequest request) {
+        Member member = findActiveMemberForUpdate(memberId);
+        member.updateProfile(request.name().strip(), request.phone().replace("-", ""));
+        memberRepository.flush();
+        return MemberResponse.from(member);
+    }
+
+    @Transactional
+    public void changePassword(Long memberId, PasswordChangeRequest request) {
+        if (!request.isPasswordByteLengthValid()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        Member member = findActiveMemberForUpdate(memberId);
+        if (!passwordEncoder.matches(request.currentPassword(), member.getPassword())) {
+            throw new BusinessException(ErrorCode.CURRENT_PASSWORD_INCORRECT);
+        }
+        if (passwordEncoder.matches(request.newPassword(), member.getPassword())) {
+            throw new BusinessException(ErrorCode.PASSWORD_UNCHANGED);
+        }
+        member.changePassword(passwordEncoder.encode(request.newPassword()));
+        memberRepository.flush();
+    }
+
+    private Member findActiveMemberForUpdate(Long memberId) {
+        Member member = memberRepository.findByIdForUpdate(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        if (member.getStatus() != MemberStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.INACTIVE_MEMBER);
+        }
+        return member;
     }
 
     // 이메일 형식 통일

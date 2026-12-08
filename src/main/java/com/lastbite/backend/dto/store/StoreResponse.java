@@ -18,12 +18,18 @@ public record StoreResponse(
         String phone,
         StoreStatus status,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        Long availableProductCount,
+        Long availableStock
 
 ) {
 
     public static StoreResponse from(Store store) {
 
+        return from(store, null, null);
+    }
+
+    public static StoreResponse from(Store store, Long availableProductCount, Long availableStock) {
         return new StoreResponse(
                 store.getId(),
                 store.getName(),
@@ -35,7 +41,9 @@ public record StoreResponse(
                 store.getPhone(),
                 store.getStatus(),
                 store.getCreatedAt(),
-                store.getUpdatedAt()
+                store.getUpdatedAt(),
+                availableProductCount,
+                availableStock
         );
     }
 }

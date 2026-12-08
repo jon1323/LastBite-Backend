@@ -1,7 +1,7 @@
+
 package com.lastbite.backend.dto.store;
 
 import jakarta.validation.constraints.*;
-import java.math.BigDecimal;
 
 public record StoreUpdateRequest(
 
@@ -18,18 +18,6 @@ public record StoreUpdateRequest(
 
         @Size(max = 100, message = "상세 주소는 100자 이하여야 합니다.")
         String detailAddress,
-
-        @NotNull(message = "위도를 입력해주세요.")
-        @DecimalMin(value = "-90.0", message = "위도 범위가 올바르지 않습니다.")
-        @DecimalMax(value = "90.0", message = "위도 범위가 올바르지 않습니다.")
-        @Digits(integer = 3, fraction = 7)
-        BigDecimal latitude,
-
-        @NotNull(message = "경도를 입력해주세요.")
-        @DecimalMin(value = "-180.0", message = "경도 범위가 올바르지 않습니다.")
-        @DecimalMax(value = "180.0", message = "경도 범위가 올바르지 않습니다.")
-        @Digits(integer = 3, fraction = 7)
-        BigDecimal longitude,
 
         @NotBlank(message = "매장 전화번호를 입력해주세요.")
         @Size(max = 20)

@@ -45,6 +45,11 @@ spring:
 
 server:
   port: 8080
+  error:
+    include-stacktrace: never
+    include-exception: false
+    include-message: always
+    include-binding-errors: never
 
 aws:
   region: ap-southeast-2

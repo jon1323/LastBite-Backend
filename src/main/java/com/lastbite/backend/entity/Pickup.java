@@ -203,6 +203,15 @@ public class Pickup extends BaseTimeEntity {
     // ==============================
 
     public void complete() {
+        completeInternal(true);
+    }
+
+    // 판매자 수동 픽업 전용 (서비스에서 권한 및 소유권 검증)
+    public void completeManually() {
+        completeInternal(false);
+    }
+
+    private void completeInternal(boolean requireQr) {
 
         validatePendingStatus();
 
@@ -236,7 +245,7 @@ public class Pickup extends BaseTimeEntity {
             );
         }
 
-        if (!hasValidQrToken()) {
+        if (requireQr && !hasValidQrToken()) {
 
             throw new BusinessException(
                     ErrorCode.PICKUP_INVALID_CODE

@@ -33,16 +33,9 @@ public record ProductCreateRequest(
         @Positive(message = "등록 수량은 1개 이상이어야 합니다.")
         Integer stock,
 
-        @NotNull(message = "예약 마감 시간은 필수입니다.")
-        @Future(message = "예약 마감 시간은 현재보다 이후여야 합니다.")
-        OffsetDateTime deadline,
-
-        @NotNull(message = "픽업 시작 시간은 필수입니다.")
-        OffsetDateTime pickupStartAt,
-
-        @NotNull(message = "픽업 종료 시간은 필수입니다.")
-        @Future(message = "픽업 종료 시간은 현재보다 이후여야 합니다.")
-        OffsetDateTime pickupEndAt
+        @NotNull(message = "마감 시간은 필수입니다.")
+        @Future(message = "마감 시간은 현재보다 이후여야 합니다.")
+        OffsetDateTime deadline
 
 ) {
 }

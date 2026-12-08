@@ -416,6 +416,33 @@ public class PickupService {
 
 
     // ==============================
+    // 판매자 수동 픽업 완료
+    // ==============================
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public PickupResponse completePickupManually(
+            Long memberId,
+            Long reservationId
+    ) {
+        validateSeller(memberId);
+
+        // 기존 QR 완료 및 예약 취소와 동일한 잠금 순서
+        Reservation reservation = lockReservationWithProduct(reservationId);
+        validateSellerOwnership(reservation, memberId);
+
+        Pickup pickup = findPickupForUpdate(reservationId);
+        validatePendingPickup(pickup);
+        validatePickupTime(reservation.getProduct());
+
+        pickup.completeManually();
+        reservation.complete();
+        pickupRepository.flush();
+
+        return PickupResponse.from(pickup);
+    }
+
+
+    // ==============================
     // QR 토큰 형식 검증
     // ==============================
 

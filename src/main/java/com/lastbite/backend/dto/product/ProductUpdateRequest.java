@@ -29,16 +29,9 @@ public record ProductUpdateRequest(
         @PositiveOrZero(message = "재고는 0개 이상이어야 합니다.")
         Integer stock,
 
-        @NotNull(message = "예약 마감 시간은 필수입니다.")
+        @NotNull(message = "마감 시간은 필수입니다.")
         @Future
-        OffsetDateTime deadline,
-
-        @NotNull(message = "픽업 시작 시간은 필수입니다.")
-        OffsetDateTime pickupStartAt,
-
-        @NotNull(message = "픽업 종료 시간은 필수입니다.")
-        @Future
-        OffsetDateTime pickupEndAt
+        OffsetDateTime deadline
 
 ) {
 }

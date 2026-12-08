@@ -1,10 +1,16 @@
+
 package com.lastbite.backend.controller;
 
+import com.lastbite.backend.dto.address.AddressResponse;
 import com.lastbite.backend.dto.store.StoreCreateRequest;
 import com.lastbite.backend.dto.store.StoreUpdateRequest;
 import com.lastbite.backend.dto.store.StoreResponse;
+import com.lastbite.backend.dto.product.ProductResponse;
+
 import com.lastbite.backend.security.CustomUserDetails;
 import com.lastbite.backend.service.StoreService;
+import com.lastbite.backend.service.ProductService;
+import com.lastbite.backend.service.AddressService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -15,10 +21,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import com.lastbite.backend.dto.product.ProductResponse;
-import com.lastbite.backend.service.ProductService;
-import java.util.List;
-
 import java.util.List;
 
 @RestController
@@ -28,6 +30,7 @@ public class StoreController {
 
     private final StoreService storeService;
     private final ProductService productService;
+    private final AddressService addressService;
 
 
     // 1. 매장 등록
@@ -111,20 +114,47 @@ public class StoreController {
         return ResponseEntity.noContent().build();
     }
 
-    // ==============================
-    // 매장별 판매 가능 상품 조회
-    // ==============================
 
+    // 6. 매장별 판매 가능 상품 조회
     @GetMapping("/{storeId}/products")
     public ResponseEntity<List<ProductResponse>> getStoreProducts(
-
-            @PathVariable("storeId")
-            Long storeId
-
+            @PathVariable("storeId") Long storeId
     ) {
 
         return ResponseEntity.ok(
                 productService.getStoreProducts(storeId)
         );
     }
+
+
+    // 7. 매장 등록용 도로명주소 검색
+    @GetMapping("/addresses")
+    @PreAuthorize("hasRole('SELLER')")
+    public ResponseEntity<List<AddressResponse>> searchAddresses(
+            @RequestParam("keyword") String keyword
+    ) {
+
+        return ResponseEntity.ok(
+                addressService.searchAddress(keyword)
+        );
+    }
+
+    // 지도 영역 내 매장 조회
+    @GetMapping("/map")
+    public ResponseEntity<List<StoreResponse>> getMapStores(
+            @RequestParam("minLatitude") double minLatitude,
+            @RequestParam("maxLatitude") double maxLatitude,
+            @RequestParam("minLongitude") double minLongitude,
+            @RequestParam("maxLongitude") double maxLongitude
+    ) {
+        return ResponseEntity.ok(
+                storeService.getMapStores(
+                        minLatitude,
+                        maxLatitude,
+                        minLongitude,
+                        maxLongitude
+                )
+        );
+    }
+
 }

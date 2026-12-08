@@ -47,6 +47,16 @@ public enum ErrorCode {
             "이메일 또는 비밀번호가 올바르지 않습니다."
     ),
 
+    CURRENT_PASSWORD_INCORRECT(
+            HttpStatus.BAD_REQUEST,
+            "현재 비밀번호가 올바르지 않습니다."
+    ),
+
+    PASSWORD_UNCHANGED(
+            HttpStatus.BAD_REQUEST,
+            "기존 비밀번호와 다른 비밀번호를 입력해주세요."
+    ),
+
     INACTIVE_MEMBER(
             HttpStatus.FORBIDDEN,
             "이용할 수 없는 계정입니다."
@@ -188,42 +198,42 @@ public enum ErrorCode {
 
     PRODUCT_IMAGE_NOT_FOUND(
             HttpStatus.NOT_FOUND,
-        "상품 이미지를 찾을 수 없습니다."
+            "상품 이미지를 찾을 수 없습니다."
     ),
 
     PRODUCT_IMAGE_LIMIT_EXCEEDED(
             HttpStatus.BAD_REQUEST,
-        "상품 이미지는 최대 5장까지 등록할 수 있습니다."
+            "상품 이미지는 최대 5장까지 등록할 수 있습니다."
     ),
 
     PRODUCT_IMAGE_EMPTY(
             HttpStatus.BAD_REQUEST,
-        "업로드할 이미지가 없습니다."
+            "업로드할 이미지가 없습니다."
     ),
 
     PRODUCT_IMAGE_INVALID_TYPE(
             HttpStatus.BAD_REQUEST,
-        "지원하지 않는 이미지 형식입니다."
+            "지원하지 않는 이미지 형식입니다."
     ),
 
     PRODUCT_IMAGE_SIZE_EXCEEDED(
             HttpStatus.PAYLOAD_TOO_LARGE,
-        "이미지 크기는 10MB를 초과할 수 없습니다."
+            "이미지 크기는 10MB를 초과할 수 없습니다."
     ),
 
     PRODUCT_IMAGE_UPLOAD_FAILED(
             HttpStatus.BAD_GATEWAY,
-        "상품 이미지 업로드에 실패했습니다."
+            "상품 이미지 업로드에 실패했습니다."
     ),
 
     PRODUCT_IMAGE_DELETE_FAILED(
             HttpStatus.BAD_GATEWAY,
-        "상품 이미지 삭제에 실패했습니다."
+            "상품 이미지 삭제에 실패했습니다."
     ),
 
     PRODUCT_IMAGE_URL_GENERATION_FAILED(
             HttpStatus.BAD_GATEWAY,
-        "상품 이미지 조회 URL 생성에 실패했습니다."
+            "상품 이미지 조회 URL 생성에 실패했습니다."
     ),
 
     // ==============================
@@ -232,124 +242,124 @@ public enum ErrorCode {
 
     CONSUMER_REQUIRED(
             HttpStatus.FORBIDDEN,
-        "소비자 회원만 이용할 수 있습니다."
+            "소비자 회원만 이용할 수 있습니다."
     ),
 
     RESERVATION_NOT_FOUND(
             HttpStatus.NOT_FOUND,
-        "예약 정보를 찾을 수 없습니다."
+            "예약 정보를 찾을 수 없습니다."
     ),
 
     RESERVATION_ACCESS_DENIED(
             HttpStatus.FORBIDDEN,
-        "해당 예약에 대한 접근 권한이 없습니다."
+            "해당 예약에 대한 접근 권한이 없습니다."
     ),
 
     INVALID_RESERVATION_QUANTITY(
             HttpStatus.BAD_REQUEST,
-        "예약 수량이 올바르지 않습니다."
+            "예약 수량이 올바르지 않습니다."
     ),
 
     INSUFFICIENT_STOCK(
             HttpStatus.CONFLICT,
-        "상품의 남은 재고가 부족합니다."
+            "상품의 남은 재고가 부족합니다."
     ),
 
     INVALID_RESERVATION_AMOUNT(
             HttpStatus.BAD_REQUEST,
-        "예약 금액이 올바르지 않습니다."
+            "예약 금액이 올바르지 않습니다."
     ),
 
     RESERVATION_ALREADY_CANCELLED(
             HttpStatus.CONFLICT,
-        "이미 취소된 예약입니다."
+            "이미 취소된 예약입니다."
     ),
 
     RESERVATION_ALREADY_COMPLETED(
             HttpStatus.CONFLICT,
-        "이미 픽업이 완료된 예약입니다."
+            "이미 픽업이 완료된 예약입니다."
     ),
 
     RESERVATION_CANCEL_DEADLINE_EXCEEDED(
             HttpStatus.CONFLICT,
-        "예약 취소 가능 시간이 지났습니다."
+            "예약 취소 가능 시간이 지났습니다."
     ),
 
     RESERVATION_INVALID_STATUS(
             HttpStatus.CONFLICT,
-        "현재 예약 상태에서는 해당 작업을 수행할 수 없습니다."
+            "현재 예약 상태에서는 해당 작업을 수행할 수 없습니다."
     ),
 
     RESERVATION_NUMBER_GENERATION_FAILED(
             HttpStatus.INTERNAL_SERVER_ERROR,
-        "예약 번호를 생성하지 못했습니다."
+            "예약 번호를 생성하지 못했습니다."
     ),
 
     // ==============================
     // 픽업 관련 오류
     // ==============================
 
-        PICKUP_NOT_FOUND(
-                HttpStatus.NOT_FOUND,
+    PICKUP_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
             "픽업 정보를 찾을 수 없습니다."
-        ),
+    ),
 
-        PICKUP_ACCESS_DENIED(
-                HttpStatus.FORBIDDEN,
+    PICKUP_ACCESS_DENIED(
+            HttpStatus.FORBIDDEN,
             "해당 픽업에 대한 접근 권한이 없습니다."
-        ),
+    ),
 
-        PICKUP_INVALID_CODE(
-                HttpStatus.BAD_REQUEST,
+    PICKUP_INVALID_CODE(
+            HttpStatus.BAD_REQUEST,
             "픽업 인증 코드가 올바르지 않습니다."
-        ),
+    ),
 
-        PICKUP_ALREADY_COMPLETED(
-                HttpStatus.CONFLICT,
+    PICKUP_ALREADY_COMPLETED(
+            HttpStatus.CONFLICT,
             "이미 픽업이 완료되었습니다."
-        ),
+    ),
 
-        PICKUP_NOT_STARTED(
-                HttpStatus.CONFLICT,
+    PICKUP_NOT_STARTED(
+            HttpStatus.CONFLICT,
             "아직 픽업 가능 시간이 아닙니다."
-        ),
+    ),
 
-        PICKUP_EXPIRED(
-                HttpStatus.CONFLICT,
+    PICKUP_EXPIRED(
+            HttpStatus.CONFLICT,
             "픽업 가능 시간이 지났습니다."
-        ),
+    ),
 
-        PICKUP_INVALID_STATUS(
-                HttpStatus.CONFLICT,
+    PICKUP_INVALID_STATUS(
+            HttpStatus.CONFLICT,
             "현재 픽업 상태에서는 해당 작업을 수행할 수 없습니다."
-        ),
+    ),
     // ==============================
     // QR 픽업 인증 관련 오류
     // ==============================
 
     QR_TOKEN_NOT_ISSUED(
             HttpStatus.CONFLICT,
-        "발급된 QR 코드가 없습니다."
+            "발급된 QR 코드가 없습니다."
     ),
 
     QR_TOKEN_INVALID(
             HttpStatus.BAD_REQUEST,
-        "유효하지 않은 QR 코드입니다."
+            "유효하지 않은 QR 코드입니다."
     ),
 
     QR_TOKEN_EXPIRED(
             HttpStatus.CONFLICT,
-        "QR 코드의 유효기간이 만료되었습니다."
+            "QR 코드의 유효기간이 만료되었습니다."
     ),
 
     QR_TOKEN_ISSUE_TOO_FREQUENT(
             HttpStatus.TOO_MANY_REQUESTS,
-        "잠시 후 QR 코드를 다시 발급해 주세요."
+            "잠시 후 QR 코드를 다시 발급해 주세요."
     ),
 
     QR_TOKEN_GENERATION_FAILED(
             HttpStatus.INTERNAL_SERVER_ERROR,
-        "QR 코드 생성에 실패했습니다."
+            "QR 코드 생성에 실패했습니다."
     );
 
 

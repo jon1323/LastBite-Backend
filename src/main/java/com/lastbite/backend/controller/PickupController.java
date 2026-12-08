@@ -207,4 +207,19 @@ public class PickupController {
                 .cacheControl(CacheControl.noStore())
                 .body(response);
     }
+    // ==============================
+    // 판매자 수동 픽업 완료
+    // ==============================
+
+    @PostMapping("/{reservationId}/manual-complete")
+    @PreAuthorize("hasRole('SELLER')")
+    public ResponseEntity<PickupResponse> completePickupManually(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable("reservationId") Long reservationId
+    ) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(pickupService.completePickupManually(
+                        userDetails.getMemberId(), reservationId));
+    }
 }

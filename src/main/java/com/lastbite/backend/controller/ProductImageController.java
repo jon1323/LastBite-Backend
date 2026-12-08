@@ -4,6 +4,8 @@ import com.lastbite.backend.dto.product.ProductImageResponse;
 import com.lastbite.backend.security.CustomUserDetails;
 import com.lastbite.backend.service.ProductImageService;
 
+import java.util.List;
+
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
@@ -24,6 +26,14 @@ public class ProductImageController {
 
     private final ProductImageService productImageService;
 
+
+    @GetMapping
+    public ResponseEntity<List<ProductImageResponse>> getImages(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable("productId") Long productId) {
+        return ResponseEntity.ok(productImageService.getImages(
+                userDetails.getMemberId(), productId));
+    }
 
     // ==============================
     // 상품 이미지 등록

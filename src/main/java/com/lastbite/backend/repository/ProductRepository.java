@@ -234,4 +234,19 @@ public interface ProductRepository
             @Param("crossesDateLine")
             boolean crossesDateLine
     );
+    @Query("""
+            SELECT p.store.id, COUNT(p.id), SUM(p.stock)
+            FROM Product p JOIN p.category c
+            WHERE p.store.id IN :storeIds
+              AND p.store.status = :storeStatus
+              AND p.status = :productStatus
+              AND p.stock > 0 AND p.deadline > :now AND c.active = true
+            GROUP BY p.store.id
+            """)
+    List<Object[]> summarizeMapStock(
+            @Param("storeIds") Collection<Long> storeIds,
+            @Param("storeStatus") StoreStatus storeStatus,
+            @Param("productStatus") ProductStatus productStatus,
+            @Param("now") LocalDateTime now);
+
 }
